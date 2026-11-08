@@ -93,7 +93,9 @@ test('terreno: col mouse, trascinando e da tastiera; nasce tutto nascosto', asyn
 
 	// Trascinando col mouse si dipingono più esagoni in una volta.
 	await dm.getByRole('button', { name: 'Colline', exact: true }).click();
-	const a = (await cellsOf(dm).nth(1).boundingBox())!;
+	// Tutta la pennellata dentro la finestra: un mouse premuto o alzato fuori non arriva alla pagina.
+	await cellsOf(dm).nth(5).scrollIntoViewIfNeeded();
+	const a =(await cellsOf(dm).nth(1).boundingBox())!;
 	const b = (await cellsOf(dm).nth(5).boundingBox())!;
 	await dm.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
 	await dm.mouse.down();
