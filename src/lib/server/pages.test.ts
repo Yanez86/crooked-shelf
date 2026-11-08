@@ -97,6 +97,25 @@ describe('pagine', () => {
 		expect(html).not.toContain('spia');
 	});
 
+	it("l'anteprima del collegamento mostra solo il primo paragrafo, senza la colonna a lato", () => {
+		createPage(
+			{
+				...base,
+				title: 'Bartolo',
+				fields: [{ label: 'Razza', value: 'umano' }],
+				content: doc(
+					{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Chi è' }] },
+					{ type: 'secret', content: [p('è una spia')] },
+					p('Il locandiere'),
+					p('Ha un cane')
+				)
+			},
+			master
+		);
+		createPage({ ...base, title: 'Locanda', content: doc(link('bartolo')) }, master);
+		expect(renderPage(getPageBySlug('locanda')!, master, labels).html).toContain('data-title="Bartolo" data-excerpt="Il locandiere">');
+	});
+
 	it('indirizzi unici', () => {
 		const a = createPage({ ...base, title: 'Drago', content: doc() }, master);
 		const b = createPage({ ...base, title: 'Drago', content: doc() }, master);

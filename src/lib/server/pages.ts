@@ -280,6 +280,15 @@ export function excerptOf(body: string | null): string | undefined {
 	return t.slice(0, 200).replace(/\s+\S*$/, '') + '…';
 }
 
+/** Il primo paragrafo del documento che abbia testo visibile a tutti (i segreti restano fuori), per l'anteprima dei collegamenti. */
+function firstParagraph(content: unknown): string | undefined {
+	if (!isDoc(content)) return;
+	for (const n of content.content ?? []) {
+		const t = n.type === 'paragraph' ? extract(n).body : '';
+		if (t) return excerptOf(t);
+	}
+}
+
 /** Come linkResolver, partendo da un elenco di indirizzi. */
 export function resolverFor(slugs: string[], u: Viewer | null): (slug: string) => LinkTarget | undefined {
 	const map = new Map<string, LinkTarget>();
@@ -291,15 +300,14 @@ export function resolverFor(slugs: string[], u: Viewer | null): (slug: string) =
 				visibility: pages.visibility,
 				authorId: pages.authorId,
 				imageId: pages.imageId,
-				// Testo pubblico dall'indice di ricerca: i segreti non ci sono.
-				body: sql<string | null>`(SELECT substr(body, 1, 400) FROM pages_fts WHERE rowid = ${pages.id})`
+				content: pages.content
 			})
 			.from(pages)
 			.where(and(ofCampaign(pages), inArray(pages.slug, slugs), sql`${pages.deletedAt} IS NULL`))
 			.all();
 		for (const r of rows) {
 			const visible = canView({ ...r, playersCanEdit: false, hasSecret: false }, u);
-			map.set(r.slug, { title: r.title, visible, ...(visible ? { excerpt: excerptOf(r.body), image: r.imageId ?? undefined } : {}) });
+			map.set(r.slug, { title: r.title, visible, ...(visible ? { excerpt: firstParagraph(r.content), image: r.imageId ?? undefined } : {}) });
 		}
 	}
 	return (slug) => map.get(slug);
