@@ -904,7 +904,7 @@ test('galleria: tutte le immagini della campagna', async () => {
 test('il giocatore non vede pin, livelli ed eventi segreti', async ({ browser }) => {
 	const p = await login(browser, PLAYER);
 	// Nella fase 1 il giocatore ha scelto l'inglese: torna alla lingua della wiki.
-	await p.goto('/preferences');
+	await p.goto('/profile?tab=reading');
 	await p.locator('#locale').selectOption('');
 	await p.locator('form[action^="?/prefs"] button[type=submit]').click();
 	await expect(p.locator('html')).toHaveAttribute('lang', 'it');

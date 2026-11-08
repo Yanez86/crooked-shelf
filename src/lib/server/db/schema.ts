@@ -480,7 +480,9 @@ export const boardCards = sqliteTable('board_cards', {
 	sort: integer('sort').notNull().default(0),
 	createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
 	createdAt: integer('created_at').notNull(),
-	updatedAt: integer('updated_at').notNull()
+	updatedAt: integer('updated_at').notNull(),
+	/** Eliminata (nel cestino della bacheca, ripristinabile). */
+	deletedAt: integer('deleted_at')
 });
 
 export const resources = sqliteTable('resources', {

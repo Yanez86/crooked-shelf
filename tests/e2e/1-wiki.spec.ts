@@ -729,6 +729,10 @@ test('il giocatore non vede i segreti', async ({ browser }) => {
 	// Preferenze di lettura.
 	await p.goto('/preferences');
 	await p.getByRole('radio', { name: 'Vintage scura', exact: true }).check();
+	await p.getByRole('button', { name: 'Salva' }).first().click();
+	await expect(p.getByRole('status').first()).toContainText('Preferenze salvate');
+	// Temi e lettura sono schede diverse: salvare l'una non tocca l'altra.
+	await p.goto('/profile?tab=reading');
 	await p.getByLabel('Dimensione del testo').selectOption('150');
 	await p.getByLabel('Carattere').selectOption('opendyslexic');
 	await p.getByRole('button', { name: 'Salva' }).first().click();
@@ -741,7 +745,7 @@ test('il giocatore non vede i segreti', async ({ browser }) => {
 	await shot(p, '06-giocatore-scuro');
 	await axe(p, 'giocatore scuro');
 
-	await p.goto('/preferences');
+	await p.goto('/profile?tab=reading');
 	await p.getByLabel('Lingua', { exact: true }).selectOption('en');
 	await p.getByRole('button', { name: 'Salva' }).first().click();
 	await expect(p.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible();
@@ -947,7 +951,7 @@ test('temi: contrasti e accessibilità', async () => {
 
 test('la barra a sinistra si può tenere chiusa', async () => {
 	const save = async (choice: string) => {
-		await admin.goto('/preferences');
+		await admin.goto('/profile?tab=reading');
 		await admin.getByLabel('Barra a sinistra', { exact: true }).selectOption({ label: choice });
 		await admin.getByRole('button', { name: 'Salva' }).first().click();
 		await expect(admin.getByRole('status').first()).toContainText('Preferenze salvate');

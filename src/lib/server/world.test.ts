@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useMemoryDb, schema } from './db/index.ts';
+import { getDb, useMemoryDb, schema } from './db/index.ts';
 import { resetSettingsCache } from './settings.ts';
 import { FIRST_CAMPAIGN, saveCampaign } from './campaigns.ts';
 import { createPage, deletePage, getPageBySlug, setVisibility, updatePage } from './pages.ts';
@@ -338,7 +338,7 @@ describe('versioni e cestino', () => {
 	});
 });
 
-import { boardContent, boardOfPage, createBoard, moveCard, addCard, placeCard } from './boards.ts';
+import { boardContent, boardOfPage, createBoard, moveCard, addCard, placeCard, deleteCard, deletedCards, restoreCard } from './boards.ts';
 import { boardView, usableBoard } from './boardPage.ts';
 import { EMPTY_DOC } from '../content/types.ts';
 
@@ -373,5 +373,16 @@ describe('bacheche', () => {
 		expect(titles()).toEqual([['B'], ['A']]);
 		placeCard(idOf('B'), done.id, 0);
 		expect(titles()).toEqual([[], ['B', 'A']]);
+		// Eliminate restano le ultime 5, dalla più recente; ripristinata, una torna in fondo alla sua colonna.
+		for (const t of ['C', 'D', 'E', 'F', 'G']) addCard(done.id, { title: t, body: '', color: 'yellow' }, 2);
+		const b = idOf('B');
+		for (const t of ['B', 'C', 'D', 'E', 'F', 'G']) deleteCard(shared, idOf(t));
+		expect(titles()).toEqual([[], ['A']]);
+		expect(deletedCards(shared).map((k) => k.title)).toEqual(['G', 'F', 'E', 'D', 'C']);
+		expect(getDb().select().from(schema.boardCards).all().some((k) => k.id === b)).toBe(false);
+		restoreCard(deletedCards(shared).find((k) => k.title === 'D')!.id, done.id);
+		expect(titles()).toEqual([[], ['A', 'D']]);
+		placeCard(idOf('A'), done.id, 1);
+		expect(titles()).toEqual([[], ['D', 'A']]);
 	});
 });

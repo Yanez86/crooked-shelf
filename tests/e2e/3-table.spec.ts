@@ -193,11 +193,14 @@ test('bacheche: sono pagine', async ({ browser }) => {
 	await expect(card.locator('strong')).toHaveText('Solo di notte.');
 	await expect(card).not.toContainText('Fireball');
 
-	// Invio nel titolo salva anche lui.
+	// Il colore si sceglie anche sulla scheda nuova. Invio nel titolo salva anche lui.
 	await col('Domande').getByRole('button', { name: /^Aggiungi scheda/ }).click();
+	await col('Domande').getByRole('button', { name: 'Colore: Aggiungi scheda' }).click();
+	await admin.getByRole('group', { name: 'Colore: Aggiungi scheda' }).getByRole('button', { name: 'Verde', exact: true }).click();
 	await col('Domande').getByLabel('Titolo').fill('Dove dorme il drago?');
 	await col('Domande').getByLabel('Titolo').press('Enter');
 	await expect(col('Domande').getByRole('article')).toHaveCount(2);
+	await expect(admin.locator('li').filter({ has: admin.getByRole('article', { name: 'Dove dorme il drago?' }) })).toHaveClass(/color-green/);
 
 	// L'ingranaggio in cima alla colonna apre le sue opzioni in un popup.
 	await col('Risolto').getByRole('button', { name: 'Colonna: Risolto' }).click();
@@ -223,6 +226,13 @@ test('bacheche: sono pagine', async ({ browser }) => {
 	// Trascinata sul cestino sopra la bacheca, la scheda si elimina.
 	await admin.getByRole('article', { name: 'Dove dorme il drago?' }).dragTo(admin.getByTitle('Trascina qui una scheda per eliminarla'));
 	await expect(admin.getByRole('article', { name: 'Dove dorme il drago?' })).toHaveCount(0);
+	// Cliccato, il cestino mostra le ultime schede eliminate, che si rimettono nella loro colonna.
+	await admin.getByRole('button', { name: 'Schede eliminate' }).click();
+	const bin = admin.getByRole('dialog', { name: 'Schede eliminate' });
+	await axe(admin, 'bacheca, schede eliminate');
+	await bin.getByRole('button', { name: /^Ripristina.*Dove dorme il drago\?/ }).click();
+	await expect(col('Risolto').getByRole('article', { name: 'Dove dorme il drago?' })).toBeVisible();
+	await expect(bin).toContainText('Nessuna scheda eliminata.');
 	const boardUrl = admin.url();
 
 	// Bacheca personale dell'Admin: il giocatore non la vede.

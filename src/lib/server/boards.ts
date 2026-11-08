@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { getDb, schema } from './db/index.ts';
 
 const { boards, boardColumns: cols, boardCards: cards, users } = schema;
@@ -53,7 +53,7 @@ export function boardContent(id: number) {
 		.from(cards)
 		.innerJoin(cols, eq(cols.id, cards.columnId))
 		.leftJoin(users, eq(users.id, cards.createdBy))
-		.where(eq(cols.boardId, id))
+		.where(and(eq(cols.boardId, id), isNull(cards.deletedAt)))
 		.orderBy(asc(cards.sort), asc(cards.id))
 		.all();
 	return columns.map((c) => ({ id: c.id, title: c.title, cards: all.filter((k) => k.columnId === c.id) }));
@@ -92,18 +92,42 @@ export function shiftColumn(boardId: number, id: number, dir: -1 | 1) {
 	getDb().transaction((tx) => list.forEach((c, k) => tx.update(cols).set({ sort: k }).where(eq(cols.id, c.id)).run()));
 }
 
+const lastSort = (columnId: number) =>
+	getDb().select({ n: sql<number>`count(*)` }).from(cards).where(and(eq(cards.columnId, columnId), isNull(cards.deletedAt))).get()?.n ?? 0;
+
 export function addCard(columnId: number, input: { title: string; body: string; color: string }, userId: number) {
-	const n = getDb().select({ n: sql<number>`count(*)` }).from(cards).where(eq(cards.columnId, columnId)).get()?.n ?? 0;
 	const now = Date.now();
-	getDb().insert(cards).values({ ...input, columnId, sort: n, createdBy: userId, createdAt: now, updatedAt: now }).run();
+	getDb().insert(cards).values({ ...input, columnId, sort: lastSort(columnId), createdBy: userId, createdAt: now, updatedAt: now }).run();
 }
 
 export function updateCard(id: number, input: { title: string; body: string; color: string }) {
 	getDb().update(cards).set({ ...input, updatedAt: Date.now() }).where(eq(cards.id, id)).run();
 }
 
-export function deleteCard(id: number) {
-	getDb().delete(cards).where(eq(cards.id, id)).run();
+const KEEP_DELETED = 5;
+
+/** Le ultime schede eliminate della bacheca, dalla più recente. */
+const deletedOf = (boardId: number) =>
+	getDb()
+		.select({ id: cards.id, title: cards.title })
+		.from(cards)
+		.innerJoin(cols, eq(cols.id, cards.columnId))
+		.where(and(eq(cols.boardId, boardId), isNotNull(cards.deletedAt)))
+		.orderBy(desc(cards.deletedAt), desc(cards.id));
+
+export const deletedCards = (boardId: number) => deletedOf(boardId).limit(KEEP_DELETED).all();
+
+/** La scheda va nel cestino della bacheca; quelle oltre le ultime 5 si eliminano per sempre. */
+export function deleteCard(boardId: number, id: number) {
+	getDb().transaction((tx) => {
+		tx.update(cards).set({ deletedAt: Date.now() }).where(eq(cards.id, id)).run();
+		for (const old of deletedOf(boardId).all().slice(KEEP_DELETED)) tx.delete(cards).where(eq(cards.id, old.id)).run();
+	});
+}
+
+/** Torna in fondo alla sua colonna. */
+export function restoreCard(id: number, columnId: number) {
+	getDb().update(cards).set({ deletedAt: null, sort: lastSort(columnId) }).where(eq(cards.id, id)).run();
 }
 
 /** Mette la scheda nella colonna indicata, alla posizione indicata (le altre si spostano). */
@@ -113,7 +137,7 @@ export function placeCard(cardId: number, columnId: number, index: number) {
 		const others = tx
 			.select({ id: cards.id })
 			.from(cards)
-			.where(and(eq(cards.columnId, columnId), sql`${cards.id} <> ${cardId}`))
+			.where(and(eq(cards.columnId, columnId), isNull(cards.deletedAt), sql`${cards.id} <> ${cardId}`))
 			.orderBy(asc(cards.sort), asc(cards.id))
 			.all()
 			.map((c) => c.id);

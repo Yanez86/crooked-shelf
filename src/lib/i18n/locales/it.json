@@ -500,7 +500,8 @@
 		"sessions": "Dispositivi collegati",
 		"sessionsHint": "Sessioni aperte con il tuo account, questa compresa: {n}. Se hai fatto l'accesso da un computer che non è tuo, chiudi le altre.",
 		"logoutOthers": "Esci dagli altri dispositivi",
-		"othersClosed": "Le altre sessioni sono state chiuse."
+		"othersClosed": "Le altre sessioni sono state chiuse.",
+		"themes": "Temi"
 	},
 	"profile": {
 		"title": "Profilo",
@@ -1266,7 +1267,12 @@
 		"newColumn": "Nuova colonna",
 		"delete": "Elimina la bacheca",
 		"deleteConfirm": "Sì, voglio eliminare «{title}» con tutte le schede",
-		"noColumns": "Questa bacheca non ha ancora colonne."
+		"noColumns": "Questa bacheca non ha ancora colonne.",
+		"bin": "Schede eliminate",
+		"binHint": "Le ultime 5 schede eliminate: si possono rimettere nella loro colonna.",
+		"noneDeleted": "Nessuna scheda eliminata.",
+		"restore": "Ripristina",
+		"cardRestored": "Scheda ripristinata."
 	},
 	"plugins": {
 		"intro": "I plugin aggiungono temi, template, calendari, lingue, regole, link a siti esterni e set di tasselli per le mappe a esagoni. Contengono solo dati, non programmi: installarli non mette a rischio il server. Sono spenti finché non li accendi. Clicca su un plugin per leggere a cosa serve e come si usa.",

@@ -26,7 +26,8 @@ export const load: PageServerLoad = ({ locals }) => ({
 export const actions: Actions = {
 	prefs: async ({ request, locals, cookies, url }) => {
 		const f = await request.formData();
-		const raw = Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)]));
+		// Temi e lettura sono due moduli: quello che uno non manda resta com'era.
+		const raw = { ...locals.prefs, ...Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])) };
 		const prefs = cleanPrefs(raw, isLocale, extraThemes().map((t) => t.id));
 		if (!isLocale(raw.locale)) delete prefs.locale;
 		if (locals.user) {

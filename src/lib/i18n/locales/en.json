@@ -500,7 +500,8 @@
 		"sessions": "Connected devices",
 		"sessionsHint": "Open sessions with your account, including this one: {n}. If you signed in on a computer that is not yours, close the others.",
 		"logoutOthers": "Sign out of other devices",
-		"othersClosed": "The other sessions have been closed."
+		"othersClosed": "The other sessions have been closed.",
+		"themes": "Themes"
 	},
 	"profile": {
 		"title": "Profile",
@@ -1266,7 +1267,12 @@
 		"newColumn": "New column",
 		"delete": "Delete board",
 		"deleteConfirm": "Yes, I want to delete “{title}” with all its cards",
-		"noColumns": "This board has no columns yet."
+		"noColumns": "This board has no columns yet.",
+		"bin": "Deleted cards",
+		"binHint": "The last 5 deleted cards: you can put them back in their column.",
+		"noneDeleted": "No deleted cards.",
+		"restore": "Restore",
+		"cardRestored": "Card restored."
 	},
 	"plugins": {
 		"intro": "Plugins add themes, templates, calendars, languages, rules, links to external sites and tile sets for hex maps. They contain only data, not programs: installing them doesn't put the server at risk. They stay off until you turn them on. Click a plugin to read what it's for and how to use it.",

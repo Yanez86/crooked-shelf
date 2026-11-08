@@ -216,7 +216,7 @@ La pagina **Regole** ha 999 voci dell'SRD 5.2 (in inglese) da cercare e citare. 
 
 ## Bacheche
 
-Una bacheca è una pagina: **Nuova pagina › Nuova bacheca**, con le colonne di partenza (una per riga). Sta nell'albero e ha la sua visibilità: **Personale**, Giocatori o Solo Master. Chi la vede aggiunge le schede: titolo e testo si scrivono nella scheda stessa, anche con `**grassetto**`, `*corsivo*`, `__sottolineato__`, `[[Pagina]]` e `@regole`, e si salvano da soli cliccando fuori. La matita in alto a destra riapre la scheda allo stesso modo, col colore e il cestino. Le schede si spostano trascinandole (da tastiera, Alt e le frecce sulla matita) e si eliminano trascinandole sul cestino sopra la bacheca. Le colonne le gestisce chi può modificare la pagina, dall'ingranaggio in alto a destra. Le bacheche non entrano nel pacchetto mondo.
+Una bacheca è una pagina: **Nuova pagina › Nuova bacheca**, con le colonne di partenza (una per riga). Sta nell'albero e ha la sua visibilità: **Personale**, Giocatori o Solo Master. Chi la vede aggiunge le schede: titolo e testo si scrivono nella scheda stessa, anche con `**grassetto**`, `*corsivo*`, `__sottolineato__`, `[[Pagina]]` e `@regole`, e si salvano da soli cliccando fuori. Il colore si sceglie dal bollino, già sulla scheda nuova. La matita in alto a destra riapre la scheda allo stesso modo, col colore e il cestino. Le schede si spostano trascinandole (da tastiera, Alt e le frecce sulla matita) e si eliminano trascinandole sul cestino sopra la bacheca. Cliccando il cestino si vedono le ultime 5 schede eliminate, con **Ripristina** per rimetterle in fondo alla loro colonna. Le colonne le gestisce chi può modificare la pagina, dall'ingranaggio in alto a destra. Le bacheche non entrano nel pacchetto mondo.
 
 ## Profilo
 
@@ -224,19 +224,19 @@ In alto a destra ci sono la tua icona, il tuo nome e il tuo ruolo nella campagna
 
 **Profilo** e **Amministrazione** si aprono in un popup sopra la wiki (si chiude con Esc, la X o cliccando fuori); con Ctrl+clic in un'altra scheda, sul telefono come pagine.
 
-Il **Profilo** ha tre schede:
+Il **Profilo** ha quattro schede:
 
 - **Icona e nome**: il nome e l'icona, tra quelle delle pagine (una corona, un cappello da mago, delle spade…) o un'immagine (PNG, JPEG, GIF o WebP);
-- **Lettura e accessibilità**: le preferenze qui sotto;
+- **Temi** e **Lettura e accessibilità**: le preferenze qui sotto;
 - **Password**: cambiarla, vedere le sessioni aperte e chiudere quelle sugli altri dispositivi.
 
-Chi non ha fatto l'accesso trova solo la lettura, salvata nel browser.
+Chi non ha fatto l'accesso trova solo temi e lettura, salvati nel browser.
 
 ## Lettura e accessibilità
 
 Nel **Profilo** ognuno sceglie:
 
-- tema: automatico (Aria, o Aria di notte se il sistema è scuro), Aria, Aria di notte, Neon, Vintage bianca, Vintage scura o quelli dell'Admin. Con Aria e Neon, sullo schermo grande, barra e scheda della pagina vanno da cima a fondo, senza riquadri; i Vintage hanno l'intestazione in alto e i riquadri;
+- tema (nella scheda **Temi**; il resto in **Lettura e accessibilità**): automatico (Aria, o Aria di notte se il sistema è scuro), Aria, Aria di notte, Neon, Vintage bianca, Vintage scura o quelli dell'Admin. Con Aria e Neon, sullo schermo grande, barra e scheda della pagina vanno da cima a fondo, senza riquadri; i Vintage hanno l'intestazione in alto e i riquadri;
 - testo fino al 200%;
 - carattere Atkinson Hyperlegible o OpenDyslexic;
 - spaziatura ampia, animazioni ridotte, lingua;

@@ -450,7 +450,9 @@ export const MIGRATIONS: (string | ((db: Database.Database) => void) | { rebuild
 	`ALTER TABLE users ADD COLUMN campaign_limit INTEGER NOT NULL DEFAULT 3;`,
 	oneAdminMigration,
 	// Mappe a esagoni: un tipo di pagina nuovo, con i suoi esagoni e quello che c'è dentro.
-	hexMapsMigration
+	hexMapsMigration,
+	// Le schede eliminate restano finché non sono più tra le ultime 5 della bacheca: si possono ripristinare (boards.ts).
+	`ALTER TABLE board_cards ADD COLUMN deleted_at INTEGER;`
 ];
 
 /**

@@ -10,9 +10,11 @@ import {
 	columnInBoard,
 	createBoard,
 	deleteCard,
+	deletedCards,
 	deleteColumn,
 	moveCard,
 	renameColumn,
+	restoreCard,
 	shiftColumn,
 	updateCard
 } from './boards.ts';
@@ -46,6 +48,7 @@ export function boardView(page: PageRow, u: Viewer | null, locale: string) {
 		canUse: canWrite(u),
 		canManage: canEdit(page, u),
 		colors: [...CARD_COLORS],
+		deleted: deletedCards(b.id),
 		columns: columns.map((c) => ({
 			...c,
 			cards: c.cards.map((k) => ({
@@ -101,8 +104,15 @@ export const boardActions: Record<string, Act> = {
 	deleteCard: (page, u, f) => {
 		const b = usableBoard(page, u);
 		const card = cardInBoard(Number(f.get('id')), b.id);
-		if (card) deleteCard(card.id);
+		if (card) deleteCard(b.id, card.id);
 		return { ok: 'boards.cardDeleted' };
+	},
+	restoreCard: (page, u, f) => {
+		const b = usableBoard(page, u);
+		const card = cardInBoard(Number(f.get('id')), b.id);
+		if (!card?.deletedAt) return fail(404, { error: 'errors.generic' });
+		restoreCard(card.id, card.columnId);
+		return { ok: 'boards.cardRestored' };
 	},
 	moveCard: (page, u, f) => {
 		const b = usableBoard(page, u);

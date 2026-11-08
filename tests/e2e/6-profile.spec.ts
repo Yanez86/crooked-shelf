@@ -85,16 +85,20 @@ test('in alto a destra: icona, nome e grado', async () => {
 });
 
 test('profilo: preferenze, icona e nome', async () => {
-	// Il vecchio indirizzo porta alla scheda Lettura del profilo; le schede sono collegamenti.
+	// Il vecchio indirizzo porta alla scheda Temi del profilo; le schede sono collegamenti.
 	await admin.goto('/preferences');
-	await expect(admin).toHaveURL(/\/profile\?tab=reading$/);
+	await expect(admin).toHaveURL(/\/profile\?tab=theme$/);
 	await expect(admin.getByRole('heading', { level: 1, name: 'Profilo' })).toBeVisible();
 	await expect(admin.getByRole('main')).toContainText('@davide');
 	const tabs = admin.getByRole('navigation', { name: 'Sezioni del profilo' });
-	await expect(tabs.getByRole('link', { name: 'Lettura e accessibilità' })).toHaveAttribute('aria-current', 'page');
-	await expect(admin.getByRole('region', { name: 'Lettura e accessibilità' })).toBeVisible();
+	await expect(tabs.getByRole('link', { name: 'Temi' })).toHaveAttribute('aria-current', 'page');
+	await expect(admin.getByRole('region', { name: 'Temi' })).toBeVisible();
+	await expect(admin.getByLabel('Dimensione del testo')).toHaveCount(0);
 	await expect(admin.getByRole('region', { name: 'Icona e nome' })).toHaveCount(0);
 	await axe(admin, 'profilo');
+	await tabs.getByRole('link', { name: 'Lettura e accessibilità' }).click();
+	await expect(admin.getByRole('region', { name: 'Lettura e accessibilità' })).toBeVisible();
+	await expect(admin.getByRole('radio', { name: 'Neon' })).toHaveCount(0);
 	await tabs.getByRole('link', { name: 'Password' }).click();
 	await expect(admin.getByLabel('Password attuale')).toBeVisible();
 	await tabs.getByRole('link', { name: 'Icona e nome' }).click();

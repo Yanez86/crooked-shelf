@@ -15,7 +15,7 @@
 		slug,
 		form
 	}: {
-		data: { id: number; canUse: boolean; canManage: boolean; colors: string[]; columns: Column[] };
+		data: { id: number; canUse: boolean; canManage: boolean; colors: string[]; columns: Column[]; deleted: { id: number; title: string }[] };
 		slug: string;
 		form: { error?: string | null } | null;
 	} = $props();
@@ -48,6 +48,7 @@
 	 * Trascinando si vede solo un riquadro col titolo e il colore della scheda; nella bacheca un segnaposto uguale
 	 * si aggancia al posto dove andrebbe, e la scheda vera sparisce finché non è arrivata.
 	 * Sul cestino sopra la bacheca la scheda si elimina. Da tastiera c'è il cestino della scheda in modifica.
+	 * Cliccato, il cestino mostra le ultime schede eliminate, da ripristinare.
 	 */
 	let dropAt = $state<{ col: number; index: number } | null>(null);
 	let hidden = $state<number | null>(null);
@@ -114,9 +115,12 @@
 
 	// Il fuoco deve restare nella scheda in modifica, se no si chiude: torna sul bollino prima che i colori si chiudano,
 	// e a cosa fatta si ricaricano solo i dati (update() riporterebbe il fuoco in cima alla pagina).
+	const backToDot = (menu: HTMLElement) => {
+		document.querySelector<HTMLElement>(`[popovertarget="${menu.id}"]`)?.focus();
+		menu.hidePopover();
+	};
 	const pickColor = ({ formElement }: { formElement: HTMLFormElement }) => {
-		document.querySelector<HTMLElement>(`[popovertarget="${formElement.id}"]`)?.focus();
-		formElement.hidePopover();
+		backToDot(formElement);
 		return async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) =>
 			result.type === 'success' ? await refreshAll() : await update();
 	};
@@ -127,6 +131,7 @@
 	 * Senza titolo prende la prima riga del testo; con titolo e testo vuoti si chiude senza salvare.
 	 */
 	let drafting = $state<number | null>(null);
+	let draftColor = $state('yellow');
 	let sending = false;
 
 	async function open(field: string, set: () => void) {
@@ -193,6 +198,12 @@
 	<textarea class="bare" name="body" rows="3" maxlength="2000" placeholder={t('boards.body')} aria-label={t('boards.body')} title={t('boards.bodyHint')}>{body}</textarea>
 {/snippet}
 
+{#snippet dot(menu: string, label: string)}
+	<button class="dot" type="button" popovertarget={menu} title={t('tags.color')}>
+		<span class="visually-hidden">{t('tags.color')}: {label}</span>
+	</button>
+{/snippet}
+
 {#snippet slot()}
 	{#if dragged}<li class="card-item slot color-{dragged.color}" aria-hidden="true">{dragged.title}</li>{/if}
 {/snippet}
@@ -202,11 +213,12 @@
 	<div class="card-item ghost" bind:this={ghost} aria-hidden="true"></div>
 	<div class="top">
 		<p class="muted how">{t('boards.howTo')}</p>
-		<div
+		<button
 			class="board-bin"
 			class:over={overBin}
+			type="button"
+			popovertarget="board-bin-menu"
 			title={t('boards.dropToDelete')}
-			aria-hidden="true"
 			ondragover={(e) => {
 				if (dragId === null) return;
 				e.preventDefault();
@@ -218,7 +230,27 @@
 		>
 			<!-- Il cestino col coperchio a parte: si apre quando ci si passa sopra con una scheda. -->
 			<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="lid" d="M4 7h16M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
-		</div>
+			<span class="visually-hidden">{t('boards.bin')}</span>
+		</button>
+	</div>
+	<div id="board-bin-menu" class="col-menu bin-menu" popover="auto" role="dialog" aria-labelledby="bin-title" onbeforetoggle={placeMenu}>
+		<h2 id="bin-title">{t('boards.bin')}</h2>
+		{#if data.deleted.length}
+			<p class="muted">{t('boards.binHint')}</p>
+			<ul class="list-plain">
+				{#each data.deleted as k (k.id)}
+					<li>
+						<span>{k.title}</span>
+						<form method="post" action="?/restoreCard" use:enhance>
+							<input type="hidden" name="id" value={k.id} />
+							<button class="btn btn-small" type="submit">{t('boards.restore')}<span class="visually-hidden">: {k.title}</span></button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="muted">{t('boards.noneDeleted')}</p>
+		{/if}
 	</div>
 {/if}
 <FormError error={form?.error ?? null} />
@@ -296,9 +328,7 @@
 										<input type="hidden" name="id" value={card.id} />
 										<button class="mini" type="submit" title={t('common.delete')}><Icon name="trash" /><span class="visually-hidden">{t('common.delete')}: {card.title}</span></button>
 									</form>
-									<button class="dot" type="button" popovertarget="card-color-{card.id}" title={t('tags.color')}>
-										<span class="visually-hidden">{t('tags.color')}: {card.title}</span>
-									</button>
+									{@render dot(`card-color-${card.id}`, card.title)}
 								</div>
 							{/if}
 							{#if editing !== card.id}
@@ -331,17 +361,36 @@
 				{/each}
 				{#if dropAt?.col === col.id && dropAt.index >= others(col).length}{@render slot()}{/if}
 				{#if drafting === col.id}
-					<li class="card-item color-yellow" onfocusout={leave}>
+					<li class="card-item color-{draftColor}" onfocusout={leave}>
 						<form class="note" method="post" action="?/addCard" use:enhance={autosave(() => drafting === col.id && (drafting = null))}>
 							<input type="hidden" name="columnId" value={col.id} />
+							<input type="hidden" name="color" value={draftColor} />
 							{@render fields(`nt-${col.id}`, '', '')}
 						</form>
+						<div class="tools">{@render dot(`draft-color-${col.id}`, t('boards.addCard'))}</div>
+						<!-- La scheda non c'è ancora: il colore si salva con lei. -->
+						<div id="draft-color-{col.id}" class="col-menu swatches" data-above popover="auto" role="group" aria-label="{t('tags.color')}: {t('boards.addCard')}" onbeforetoggle={placeMenu}>
+							{#each data.colors as c (c)}
+								<button
+									class="dot color-{c}"
+									type="button"
+									title={t('colors.' + c)}
+									aria-pressed={draftColor === c}
+									onclick={(e) => {
+										draftColor = c;
+										backToDot((e.currentTarget as HTMLElement).parentElement!);
+									}}
+								>
+									<span class="visually-hidden">{t('colors.' + c)}</span>
+								</button>
+							{/each}
+						</div>
 					</li>
 				{/if}
 			</ol>
 
 			{#if data.canUse && drafting !== col.id}
-				<button class="btn btn-small btn-ghost add" type="button" onclick={() => open(`nt-${col.id}`, () => (drafting = col.id))}>
+				<button class="btn btn-small btn-ghost add" type="button" onclick={() => open(`nt-${col.id}`, () => ((drafting = col.id), (draftColor = 'yellow')))}>
 					<Icon name="plus" />{t('boards.addCard')}<span class="visually-hidden">: {col.title}</span>
 				</button>
 			{/if}
@@ -564,8 +613,25 @@
 		height: 2.75rem;
 		border: 1px dashed var(--c-control);
 		border-radius: var(--radius);
+		padding: 0;
 		background: var(--c-surface);
 		color: var(--c-muted);
+		cursor: pointer;
+	}
+	.bin-menu h2 {
+		font-size: var(--fs-md);
+		margin: 0 0 0.25rem;
+	}
+	.bin-menu p {
+		margin: 0 0 0.5rem;
+	}
+	.bin-menu li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.25rem 0;
+		overflow-wrap: anywhere;
 	}
 	.board-bin svg {
 		width: 1.6rem;

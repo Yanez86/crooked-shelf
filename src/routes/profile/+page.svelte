@@ -18,10 +18,10 @@
 	const swatch = (id: string) => [...THEMES, ...data.custom].find((th) => th.id === id)?.colors;
 	const themeIds = $derived([...data.options.theme, ...data.custom.map((c) => c.id)]);
 	const themeName = (id: string) => data.custom.find((c) => c.id === id)?.name ?? t('themes.' + id);
-	// Una scheda per indirizzo (?tab=…), come nelle impostazioni della campagna. Chi non ha fatto l'accesso ha solo la lettura.
-	const TABS = ['profile', 'reading', 'password'] as const;
-	const TAB_TITLES = { profile: 'prefs.profile', reading: 'prefs.reading', password: 'prefs.password' };
-	const tab = $derived(user ? (TABS.find((x) => x === page.url.searchParams.get('tab')) ?? 'profile') : 'reading');
+	// Una scheda per indirizzo (?tab=…), come nelle impostazioni della campagna. Chi non ha fatto l'accesso ha solo temi e lettura.
+	const TAB_TITLES = { profile: 'prefs.profile', theme: 'prefs.themes', reading: 'prefs.reading', password: 'prefs.password' };
+	const tabs = $derived(user ? (['profile', 'theme', 'reading', 'password'] as const) : (['theme', 'reading'] as const));
+	const tab = $derived(tabs.find((x) => x === page.url.searchParams.get('tab')) ?? tabs[0]);
 </script>
 
 <svelte:head><title>{user ? t('profile.title') : t('prefs.title')} · {page.data.siteName}</title></svelte:head>
@@ -40,21 +40,21 @@
 				</p>
 			</div>
 		</div>
-		<Tabs
-			label={t('profile.tabsLabel')}
-			links={TABS.map((x) => ({ href: x === 'profile' ? '/profile' : `/profile?tab=${x}`, text: t(TAB_TITLES[x]), current: x === tab }))}
-		/>
 	{/if}
+	<Tabs
+		label={t('profile.tabsLabel')}
+		links={tabs.map((x) => ({ href: x === 'profile' ? '/profile' : `/profile?tab=${x}`, text: t(TAB_TITLES[x]), current: x === tab }))}
+	/>
 
-	{#if tab === 'reading'}
+	{#if tab === 'theme'}
 		<p>{user ? t('prefs.introUser') : t('prefs.introGuest')}</p>
-		<section aria-labelledby="read-title">
-			<h2 id="read-title">{t('prefs.reading')}</h2>
+		<section aria-labelledby="theme-title">
+			<h2 id="theme-title">{t('prefs.themes')}</h2>
 			<FormError error={msg('prefs')?.error} />
 			<FormOk message={msg('prefs')?.ok} />
-			<form method="post" action="?/prefs&tab=reading" class="card" use:enhance={() => async ({ update }) => update({ reset: false })}>
+			<form method="post" action="?/prefs&tab=theme" class="card" use:enhance={() => async ({ update }) => update({ reset: false })}>
 				<fieldset>
-					<legend>{t('prefs.theme')}</legend>
+					<legend class="visually-hidden">{t('prefs.theme')}</legend>
 					<div class="themes">
 						{#each themeIds as th (th)}
 							{@const c = swatch(th)}
@@ -68,7 +68,16 @@
 						{/each}
 					</div>
 				</fieldset>
-
+				<button class="btn btn-primary" type="submit"><Icon name="save" />{t('common.save')}</button>
+			</form>
+		</section>
+	{:else if tab === 'reading'}
+		<p>{user ? t('prefs.introUser') : t('prefs.introGuest')}</p>
+		<section aria-labelledby="read-title">
+			<h2 id="read-title">{t('prefs.reading')}</h2>
+			<FormError error={msg('prefs')?.error} />
+			<FormOk message={msg('prefs')?.ok} />
+			<form method="post" action="?/prefs&tab=reading" class="card" use:enhance={() => async ({ update }) => update({ reset: false })}>
 				<div class="cols">
 					<div class="field">
 						<label for="fontSize">{t('prefs.fontSize')}</label>
