@@ -121,6 +121,35 @@ export const THEMES: Theme[] = [
 			codeBg: '#1c1430'
 		}
 	},
+	// Aria calda: la forma e i colori di Aria, spostati verso il caldo. Carta color crema, barre sabbia, accento terracotta,
+	// fuoco blu (l'arancio di Aria qui si confonderebbe con l'accento). Tutto il resto è styles/aria.css.
+	{
+		id: 'aria-warm',
+		scheme: 'light',
+		colors: {
+			bg: '#fffcf7',
+			surface: '#fffcf7',
+			surface2: '#f6efe4',
+			text: '#1f1a15',
+			muted: '#5e5347',
+			border: '#e8dfd1',
+			control: '#867a6b',
+			primary: '#9c3a17',
+			onPrimary: '#ffffff',
+			link: '#93361a',
+			missing: '#a8201a',
+			focus: '#1f62a8',
+			danger: '#a8201a',
+			success: '#2f6b2a',
+			secretBg: '#f7eef4',
+			secretText: '#45193f',
+			secretBorder: '#94498a',
+			noteBorder: '#3f74a8',
+			tipBorder: '#4a7a2c',
+			warningBorder: '#a35f00',
+			codeBg: '#f4ece0'
+		}
+	},
 	// Vintage bianca e Vintage scura: i primi temi, con la forma classica di app.css (intestazione in alto, riquadri, angoli vivi).
 	{
 		id: 'light',

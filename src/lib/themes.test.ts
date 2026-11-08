@@ -11,13 +11,13 @@ describe('temi', () => {
 			expect(contrastProblems(t)).toEqual([]);
 		});
 	}
-	// Il modello Aria (Aria, Aria di notte, Neon) mette le barre su surface2 e mescola alcuni colori in styles/aria.css e
+	// Il modello Aria (Aria, Aria di notte, Neon, Aria calda) mette le barre su surface2 e mescola alcuni colori in styles/aria.css e
 	// styles/neon.css (color-mix in srgb): anche quelli restano leggibili.
 	describe('modello Aria: barre e colori mescolati', () => {
 		const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 		const mix = (a: string, p: number, b: string) =>
 			'#' + hex(a).map((x, i) => Math.round(x * p + hex(b)[i] * (1 - p)).toString(16).padStart(2, '0')).join('');
-		for (const id of ['aria', 'aria-dark', 'neon']) {
+		for (const id of ['aria', 'aria-dark', 'neon', 'aria-warm']) {
 			const c = THEMES.find((t) => t.id === id)!.colors;
 			// La riga sotto il puntatore (--aria-hover): nel Neon è tinta di viola.
 			const hover = id === 'neon' ? mix('#8b5cff', 0.16, c.surface2) : mix(c.text, 0.07, c.surface2);
@@ -44,7 +44,8 @@ describe('temi', () => {
 		const pops: [string, string, string, string][] = [
 			['aria', THEMES[0].colors.surface, THEMES[0].colors.surface2, THEMES[0].colors.border],
 			['aria-dark', mix(THEMES[1].colors.text, 0.09, THEMES[1].colors.surface), mix(THEMES[1].colors.text, 0.14, THEMES[1].colors.surface), mix(THEMES[1].colors.text, 0.2, THEMES[1].colors.surface)],
-			['neon', THEMES[2].colors.bg, mix('#8b5cff', 0.2, THEMES[2].colors.bg), mix('#ff3db8', 0.55, THEMES[2].colors.border)]
+			['neon', THEMES[2].colors.bg, mix('#8b5cff', 0.2, THEMES[2].colors.bg), mix('#ff3db8', 0.55, THEMES[2].colors.border)],
+			['aria-warm', THEMES[3].colors.surface, THEMES[3].colors.surface2, THEMES[3].colors.border]
 		];
 		for (const [id, pop, hover] of pops) {
 			it(`${id}: testi leggibili nei menu, anche sulla riga sotto il puntatore`, () => {
@@ -55,7 +56,7 @@ describe('temi', () => {
 				}
 			});
 		}
-		it('i temi delle prove sono nell\'ordine atteso', () => expect(THEMES.slice(0, 3).map((t) => t.id)).toEqual(['aria', 'aria-dark', 'neon']));
+		it('i temi delle prove sono nell\'ordine atteso', () => expect(THEMES.slice(0, 4).map((t) => t.id)).toEqual(['aria', 'aria-dark', 'neon', 'aria-warm']));
 		// Nel Neon il testo del centro sta sul fondale (styles/neon.css): il punto più chiaro è dove l'alone viola, una linea
 		// della griglia, la banda che scende e una scanline si sommano. Le intensità sono quelle del CSS.
 		it('neon: ogni testo resta leggibile sul fondale, anche nel punto più chiaro', () => {
