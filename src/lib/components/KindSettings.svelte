@@ -66,7 +66,7 @@
 	</fieldset>
 {:else if kind === 'board'}
 	<fieldset class="kind-settings">
-		<legend>{t('kinds.boardColumns')}</legend>
+		<legend>{t('boards.settings')}</legend>
 		<div class="field">
 			<label for="columns">{t('boards.columns')}</label>
 			<textarea id="columns" name="columns" rows="4" aria-describedby="columns-hint">{columns ?? t('boards.defaultColumns')}</textarea>

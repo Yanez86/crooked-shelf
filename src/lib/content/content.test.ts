@@ -143,6 +143,13 @@ describe('campi e immagini', () => {
 		const html = renderInline('<b>Vive a [[Bartolo]]', { resolve, labels });
 		expect(html).toBe('&lt;b&gt;Vive a <a class="wikilink" href="/wiki/bartolo">Bartolo Pancia</a>');
 	});
+	it('renderInline capisce il Markdown di base, e un link solo se https', () => {
+		const html = renderInline('**forte** *piano* __sotto__ [sito](https://esempio.it) [no](javascript:alert(1))', { resolve, labels });
+		expect(html).toBe(
+			'<strong>forte</strong> <em>piano</em> <u>sotto</u> ' +
+				'<a href="https://esempio.it" rel="noopener noreferrer nofollow" target="_blank">sito</a> [no](javascript:alert(1))'
+		);
+	});
 	it('immagini sicure', () => {
 		expect(safeImageSrc('/files/abc_DEF-1')).toBe('/files/abc_DEF-1');
 		expect(safeImageSrc('https://esempio.it/a.png')).toBe('https://esempio.it/a.png');

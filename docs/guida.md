@@ -216,7 +216,7 @@ La pagina **Regole** ha 999 voci dell'SRD 5.2 (in inglese) da cercare e citare. 
 
 ## Bacheche
 
-Una bacheca è una pagina: **Nuova pagina › Nuova bacheca**, con le colonne di partenza (una per riga). Sta nell'albero e ha la sua visibilità: **Personale**, Giocatori o Solo Master. Chi la vede aggiunge e sposta le schede (con le frecce o trascinandole), anche con `[[Pagina]]` e `@regole`. Le colonne le gestisce chi può modificare la pagina. Le bacheche non entrano nel pacchetto mondo.
+Una bacheca è una pagina: **Nuova pagina › Nuova bacheca**, con le colonne di partenza (una per riga). Sta nell'albero e ha la sua visibilità: **Personale**, Giocatori o Solo Master. Chi la vede aggiunge le schede: titolo e testo si scrivono nella scheda stessa, anche con `**grassetto**`, `*corsivo*`, `__sottolineato__`, `[[Pagina]]` e `@regole`, e si salvano da soli cliccando fuori. La matita in alto a destra riapre la scheda allo stesso modo, col colore e il cestino. Le schede si spostano trascinandole (da tastiera, Alt e le frecce sulla matita) e si eliminano trascinandole sul cestino sopra la bacheca. Le colonne le gestisce chi può modificare la pagina, dall'ingranaggio in alto a destra. Le bacheche non entrano nel pacchetto mondo.
 
 ## Profilo
 

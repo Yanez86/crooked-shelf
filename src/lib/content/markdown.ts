@@ -128,7 +128,8 @@ export function toMarkdown(doc: DocNode, o: MarkdownOptions): string {
 // Oltre a INLINE_LINK (gruppi 1-5): **grassetto** (6), *corsivo* (7), [testo](https://…) (8-9), __sottolineato__ (10). Lunghezze limitate: il testo arriva da fuori.
 const INLINE = new RegExp(`${INLINE_LINK.source}|\\*\\*(.{1,2000}?)\\*\\*|\\*(.{1,2000}?)\\*|\\[([^\\]\\n]{1,200})\\]\\((https?://[^\\s)]{1,2000})\\)|__(.{1,2000}?)__`, 'g');
 
-function inlineNodes(s: string, marks: NonNullable<DocNode['marks']> = []): DocNode[] {
+/** Una riga di Markdown nei nodi dell'editor; la usa anche il testo semplice (schede della bacheca, descrizioni). */
+export function inlineNodes(s: string, marks: NonNullable<DocNode['marks']> = []): DocNode[] {
 	const out: DocNode[] = [];
 	const text = (t: string) => {
 		if (t) out.push({ type: 'text', text: t, ...(marks.length ? { marks } : {}) });

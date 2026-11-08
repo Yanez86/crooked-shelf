@@ -1,9 +1,8 @@
 import { CALLOUT_KINDS, type DocNode } from './types.ts';
-import { INLINE_LINK } from './extract.ts';
+import { inlineNodes } from './markdown.ts';
 import { blockId, blockVisibility } from './blocks.ts';
 import { isRollTable, tableName } from './rollTables.ts';
 import type { Visibility } from '../roles.ts';
-import { slugify } from '../slug.ts';
 import { parseRuleKind, ruleKey, ruleLinks, type RuleKind } from '../rules/index.ts';
 import { iconPath } from '../icons.ts';
 
@@ -133,7 +132,9 @@ export function renderDoc(doc: DocNode, opt: RenderOptions): string {
 			case 'doc':
 				return blocks(n.content ?? []);
 			case 'text':
-				return marks(n.text ?? '', n.marks);
+			case 'ruleRef':
+			case 'wikiLink':
+				return inlineHtml(n, opt);
 			case 'paragraph':
 				return `<p>${kids(n)}</p>`;
 			case 'heading': {
@@ -182,19 +183,6 @@ export function renderDoc(doc: DocNode, opt: RenderOptions): string {
 			}
 			case 'secret':
 				return secretBox(kids(n));
-			case 'ruleRef': {
-				const kind = parseRuleKind(String(n.attrs?.kind ?? ''));
-				const name = String(n.attrs?.name ?? '');
-				if (!kind || !name) return '';
-				return ruleRefHtml(kind, name, n.attrs?.label ? String(n.attrs.label) : null, opt);
-			}
-			case 'wikiLink':
-				return wikiLinkHtml(
-					String(n.attrs?.target ?? ''),
-					String(n.attrs?.title ?? n.attrs?.target ?? ''),
-					n.attrs?.label ? String(n.attrs.label) : null,
-					opt
-				);
 			default:
 				return '';
 		}
@@ -218,6 +206,29 @@ export function renderDoc(doc: DocNode, opt: RenderOptions): string {
 }
 
 type LinkOpts = Pick<RenderOptions, 'resolve' | 'labels' | 'hasRule'>;
+
+/** I nodi in linea: testo coi suoi segni, collegamento, riferimento a una regola. */
+function inlineHtml(n: DocNode, opt: LinkOpts): string {
+	switch (n.type) {
+		case 'text':
+			return marks(n.text ?? '', n.marks);
+		case 'ruleRef': {
+			const kind = parseRuleKind(String(n.attrs?.kind ?? ''));
+			const name = String(n.attrs?.name ?? '');
+			if (!kind || !name) return '';
+			return ruleRefHtml(kind, name, n.attrs?.label ? String(n.attrs.label) : null, opt);
+		}
+		case 'wikiLink':
+			return wikiLinkHtml(
+				String(n.attrs?.target ?? ''),
+				String(n.attrs?.title ?? n.attrs?.target ?? ''),
+				n.attrs?.label ? String(n.attrs.label) : null,
+				opt
+			);
+		default:
+			return '';
+	}
+}
 
 /** Riferimento a una regola: link al sito di un plugin acceso, se no alla scheda della regola; se c'è il testo, il pulsante dell'anteprima. */
 function ruleRefHtml(kind: RuleKind, name: string, label: string | null, opt: LinkOpts): string {
@@ -253,20 +264,12 @@ function wikiLinkHtml(target: string, fallback: string, label: string | null, op
 	return `<a class="wikilink missing" href="/wiki/new?${esc(q.toString())}" title="${esc(opt.labels.missing)}">${esc(label ?? fallback)}<span class="visually-hidden"> (${esc(opt.labels.missing)})</span></a>`;
 }
 
-/** Testo semplice con [[collegamenti]] (campi della scheda, descrizioni di eventi e pin). */
+/**
+ * Testo semplice con [[collegamenti]] e il Markdown di base: **grassetto**, *corsivo*, __sottolineato__, [testo](https://…)
+ * (campi della scheda, schede della bacheca, descrizioni di eventi e pin).
+ */
 export function renderInline(text: string, opt: LinkOpts): string {
-	let out = '';
-	let last = 0;
-	for (const m of text.matchAll(INLINE_LINK)) {
-		out += esc(text.slice(last, m.index));
-		if (m[1]) {
-			const title = m[1].trim();
-			out += wikiLinkHtml(slugify(title), title, m[2]?.trim() || null, opt);
-		} else {
-			const kind = parseRuleKind(m[3]);
-			out += kind ? ruleRefHtml(kind, m[4].trim(), m[5]?.trim() || null, opt) : esc(m[0]);
-		}
-		last = m.index! + m[0].length;
-	}
-	return out + esc(text.slice(last));
+	return inlineNodes(text)
+		.map((n) => inlineHtml(n, opt))
+		.join('');
 }

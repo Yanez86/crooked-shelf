@@ -158,23 +158,54 @@ test('bacheche: sono pagine', async ({ browser }) => {
 	await expect(admin.locator('#explorer').getByRole('link', { name: 'Missioni del gruppo, Bacheca' })).toBeVisible();
 
 	const col = (name: string) => admin.getByRole('listitem').filter({ has: admin.getByRole('heading', { level: 2, name: new RegExp(`^${name}`) }) });
-	await col('Indizi').locator('summary', { hasText: 'Aggiungi scheda' }).click();
+	// La scheda nuova si scrive direttamente nel riquadro e si salva da sola cliccando fuori.
+	await col('Indizi').getByRole('button', { name: /^Aggiungi scheda/ }).click();
+	await expect(col('Indizi').getByLabel('Titolo')).toBeFocused();
 	await col('Indizi').getByLabel('Titolo').fill('Chi è il cuoco?');
 	await col('Indizi').getByLabel('Testo').fill('Lavora alla [[Locanda del Grifone]]. Conosce @incantesimo[Fireball].');
-	await col('Indizi').getByRole('button', { name: 'Aggiungi scheda' }).click();
+	await admin.getByRole('heading', { level: 1 }).click();
 	const card = admin.getByRole('article', { name: 'Chi è il cuoco?' });
 	await expect(card.getByRole('link', { name: 'Locanda del Grifone' })).toBeVisible();
 	await expect(card.getByRole('button', { name: 'Anteprima: Fireball' })).toBeVisible();
 
-	// Spostamento da tastiera: il focus resta sul pulsante.
-	await card.getByRole('button', { name: /Sposta nella colonna a destra/ }).click();
+	// Spostamento da tastiera: Alt e le frecce sulla matita, che tiene il fuoco.
+	const pencil = card.getByRole('button', { name: 'Modifica: Chi è il cuoco?' });
+	await pencil.focus();
+	await admin.keyboard.press('Alt+ArrowRight');
 	await expect(col('Domande').getByRole('article', { name: 'Chi è il cuoco?' })).toBeVisible();
-	await expect(admin.getByRole('button', { name: 'Sposta nella colonna a destra: Chi è il cuoco?' })).toBeFocused();
+	await expect(pencil).toBeFocused();
 
-	await col('Domande').locator('summary', { hasText: 'Aggiungi scheda' }).click();
+	// La matita apre la scheda come una nuova, coi campi dentro: cliccando fuori si salva.
+	// Il bollino del colore c'è solo lì, e i colori si aprono sopra: si tinge tutta la scheda.
+	await expect(card.getByRole('button', { name: 'Colore: Chi è il cuoco?' })).toHaveCount(0);
+	await pencil.click();
+	await expect(card.getByLabel('Titolo')).toBeFocused();
+	const dot = card.getByRole('button', { name: 'Colore: Chi è il cuoco?' });
+	await dot.click();
+	const colors = admin.getByRole('form', { name: 'Colore: Chi è il cuoco?' });
+	expect((await colors.boundingBox())!.y + (await colors.boundingBox())!.height).toBeLessThanOrEqual((await dot.boundingBox())!.y);
+	await colors.getByRole('button', { name: 'Blu' }).click();
+	await expect(dot).toHaveCSS('background-color', 'rgb(59, 115, 209)');
+	await expect(colors).toBeHidden();
+	await card.getByLabel('Testo').fill('Lavora alla [[Locanda del Grifone]]. **Solo di notte.**');
+	await admin.getByRole('heading', { level: 1 }).click();
+	await expect(card.getByRole('link', { name: 'Locanda del Grifone' })).toBeVisible();
+	await expect(card.locator('strong')).toHaveText('Solo di notte.');
+	await expect(card).not.toContainText('Fireball');
+
+	// Invio nel titolo salva anche lui.
+	await col('Domande').getByRole('button', { name: /^Aggiungi scheda/ }).click();
 	await col('Domande').getByLabel('Titolo').fill('Dove dorme il drago?');
-	await col('Domande').getByRole('button', { name: 'Aggiungi scheda' }).click();
+	await col('Domande').getByLabel('Titolo').press('Enter');
 	await expect(col('Domande').getByRole('article')).toHaveCount(2);
+
+	// L'ingranaggio in cima alla colonna apre le sue opzioni in un popup.
+	await col('Risolto').getByRole('button', { name: 'Colonna: Risolto' }).click();
+	const menu = admin.getByRole('dialog', { name: 'Colonna: Risolto' });
+	await expect(menu.getByLabel('Nome della colonna')).toHaveValue('Risolto');
+	await axe(admin, 'bacheca, opzioni della colonna');
+	await admin.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
 
 	// Trascinamento.
 	// Scheda e colonna insieme sullo schermo: a metà trascinamento la pagina non scorre.
@@ -188,6 +219,10 @@ test('bacheche: sono pagine', async ({ browser }) => {
 	await admin.setViewportSize({ width: 390, height: 844 });
 	await shot(admin, '23-bacheca-telefono');
 	await admin.setViewportSize({ width: 1280, height: 800 });
+
+	// Trascinata sul cestino sopra la bacheca, la scheda si elimina.
+	await admin.getByRole('article', { name: 'Dove dorme il drago?' }).dragTo(admin.getByTitle('Trascina qui una scheda per eliminarla'));
+	await expect(admin.getByRole('article', { name: 'Dove dorme il drago?' })).toHaveCount(0);
 	const boardUrl = admin.url();
 
 	// Bacheca personale dell'Admin: il giocatore non la vede.
