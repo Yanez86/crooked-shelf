@@ -339,8 +339,9 @@ test('colonna a lato: si aggiunge modificando la pagina, con riquadri di testo e
 	await expect(preview.locator('img')).toBeVisible();
 	const pi = (await preview.locator('img').boundingBox())!;
 	expect(pi.x + pi.width).toBeLessThanOrEqual((await preview.locator('.title').boundingBox())!.x);
-	// Il titoletto dell'immagine («Ritratto») non c'è: si parte dalla didascalia.
-	await expect(preview.locator('.excerpt')).toHaveText(/^Il mago nella sua torre Origine: Valle del Elminster uno due /);
+	// Il testo è il primo paragrafo della pagina, non la colonna a lato: Elminster ha solo titoli e un segreto, quindi niente testo.
+	await expect(preview.locator('.title')).toHaveText('Elminster');
+	await expect(preview.locator('.excerpt')).toHaveCount(0);
 	await shot(admin, '11e3-anteprima-con-immagine');
 });
 

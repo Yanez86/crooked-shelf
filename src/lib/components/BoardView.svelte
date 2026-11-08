@@ -112,9 +112,13 @@
 		endDrag();
 	}
 
-	const pickColor = ({ formElement }: { formElement: HTMLFormElement }) => async ({ update }: { update: () => Promise<void> }) => {
+	// Il fuoco deve restare nella scheda in modifica, se no si chiude: torna sul bollino prima che i colori si chiudano,
+	// e a cosa fatta si ricaricano solo i dati (update() riporterebbe il fuoco in cima alla pagina).
+	const pickColor = ({ formElement }: { formElement: HTMLFormElement }) => {
+		document.querySelector<HTMLElement>(`[popovertarget="${formElement.id}"]`)?.focus();
 		formElement.hidePopover();
-		await update();
+		return async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) =>
+			result.type === 'success' ? await refreshAll() : await update();
 	};
 
 	/**
