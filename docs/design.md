@@ -100,6 +100,9 @@ Per questo `canEdit` non guarda più i segreti: un giocatore modifica anche le p
 ### Collegamenti
 - `[[Nome pagina]]` con autocompletamento; `[[Nome pagina|testo]]` per cambiare il testo.
 - Collegamento a pagina inesistente = link rosso, cliccando la si crea.
+- **Bersagli** (`content/links.ts`): nel testo, in `page_links`, nei pin e negli elementi degli esagoni un collegamento punta alla pagina (`#<id>`), non al suo indirizzo. Un nome resta solo per una pagina che non c'è ancora: si lega al salvataggio (`bindLinks`) o quando la pagina nasce, si rinomina o torna dal cestino (`claimName`). Nei testi semplici (colonna a lato, schede, descrizioni) `[[Titolo]]` resta scritto com'è e si cerca ogni volta (`resolveNames`): chi si chiama così adesso, poi chi si chiamava così.
+- **Indirizzi** (`server/pageNames.ts`): seguono il titolo. Quelli di prima stanno in `page_aliases` e rimandano alla pagina finché un'altra non prende quel nome (307, mai permanente). Una pagina nel cestino ha per indirizzo `#<id>` e lascia libero il nome.
+- Fuori dalla campagna gli id non valgono: il pacchetto mondo esporta gli indirizzi, e all'importazione i collegamenti si rilegano quando le pagine ci sono tutte.
 - **Backlink**: ogni pagina mostra chi la cita.
 - Anteprima al passaggio del mouse (e tocco prolungato su telefono).
 

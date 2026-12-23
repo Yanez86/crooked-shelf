@@ -129,13 +129,14 @@ describe('mappe a esagoni: cosa arriva a chi', () => {
 
 	it('le pagine collegate dicono in che mappa compaiono, a chi vede l’elemento', () => {
 		const { page } = valley();
-		expect(hexMapsForPage('vadoscuro', alice)).toEqual([{ slug: page.slug, title: 'Valle' }]);
-		expect(hexMapsForPage('cunicoli', alice)).toEqual([]);
-		expect(hexMapsForPage('santuario', alice)).toEqual([]);
-		expect(hexMapsForPage('cunicoli', master)).toEqual([{ slug: page.slug, title: 'Valle' }]);
+		for (const title of ['Vadoscuro', 'Cunicoli', 'Santuario']) createPage({ ...base, visibility: 'players', title }, master);
+		expect(hexMapsForPage(getPageBySlug('vadoscuro')!.id, alice)).toEqual([{ slug: page.slug, title: 'Valle' }]);
+		expect(hexMapsForPage(getPageBySlug('cunicoli')!.id, alice)).toEqual([]);
+		expect(hexMapsForPage(getPageBySlug('santuario')!.id, alice)).toEqual([]);
+		expect(hexMapsForPage(getPageBySlug('cunicoli')!.id, master)).toEqual([{ slug: page.slug, title: 'Valle' }]);
 		// Una mappa solo per il Master non la nomina a nessun altro, e nel cestino a nessuno.
 		deletePage(page.id);
-		expect(hexMapsForPage('vadoscuro', master)).toEqual([]);
+		expect(hexMapsForPage(getPageBySlug('vadoscuro')!.id, master)).toEqual([]);
 	});
 
 	it('una mappa solo per il Master non si vede, e il giocatore non la modifica', () => {

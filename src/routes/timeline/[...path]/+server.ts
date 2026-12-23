@@ -6,5 +6,5 @@ import { listTimelines } from '#lib/server/timeline.ts';
 export const GET: RequestHandler = ({ params, locals }) => {
 	const which = params.path.split('/')[0] || 'world';
 	const tl = which === 'world' || which === 'campaign' ? listTimelines(locals.user, which)[0] : undefined;
-	redirect(307, tl ? `/wiki/${tl.slug}` : '/wiki?kind=timeline');
+	redirect(307, tl ? `/wiki/${encodeURIComponent(tl.slug)}` : '/wiki?kind=timeline');
 };

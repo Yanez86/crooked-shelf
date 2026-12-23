@@ -2,6 +2,8 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb, schema } from './db/index.ts';
 import { addFileUses, clearFileUses } from './files.ts';
 import { slugify } from '../slug.ts';
+import { pageRef } from '../content/links.ts';
+import { refOfName } from './pageNames.ts';
 import { canView, isMaster, type Viewer } from '../access.ts';
 import { visibleTo } from './visibility.ts';
 import { ofCampaign, pageInCampaign } from './campaigns.ts';
@@ -182,7 +184,8 @@ export interface PinInput {
 	visibility: 'players' | 'master';
 }
 
-export function savePin(mapId: number, input: PinInput, id?: number): number {
+export function savePin(mapId: number, pin: PinInput, id?: number): number {
+	const input = { ...pin, pageSlug: pin.pageSlug && refOfName(pin.pageSlug) };
 	if (id) {
 		getDb().update(mapPins).set(input).where(and(eq(mapPins.id, id), eq(mapPins.mapId, mapId))).run();
 		return id;
@@ -216,7 +219,7 @@ export function deleteLayer(mapId: number, id: number) {
 }
 
 /** Mappe (visibili) dove una pagina ha un pin: compare nella pagina. */
-export function mapsForPage(slug: string, u: Viewer | null) {
+export function mapsForPage(pageId: number, u: Viewer | null) {
 	const master = isMaster(u);
 	const rows = getDb()
 		.select({
@@ -232,7 +235,7 @@ export function mapsForPage(slug: string, u: Viewer | null) {
 		.innerJoin(maps, eq(maps.id, mapPins.mapId))
 		.innerJoin(pages, eq(pages.id, maps.pageId))
 		.leftJoin(mapLayers, eq(mapLayers.id, mapPins.layerId))
-		.where(and(ofCampaign(pages), eq(mapPins.pageSlug, slug)))
+		.where(and(ofCampaign(pages), eq(mapPins.pageSlug, pageRef(pageId))))
 		.all();
 	const out = new Map<string, string>();
 	for (const r of rows)

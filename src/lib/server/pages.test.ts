@@ -221,7 +221,8 @@ describe('pagine', () => {
 	it('una pagina rinominata si collega col titolo nuovo', () => {
 		const pg = createPage({ ...base, title: 'Locanda del Grifone', content: doc(p('x')) }, master);
 		updatePage(pg, { ...base, title: 'Locanda', content: doc(p('x')) }, master, true);
-		expect(findPageChoice('Locanda', master)?.slug).toBe('locanda-del-grifone');
+		expect(findPageChoice('Locanda', master)?.slug).toBe('locanda');
+		expect(findPageChoice('Locanda del Grifone', master)?.slug).toBe('locanda');
 		expect(findPageChoice('Taverna nuova', master)).toBeUndefined();
 	});
 

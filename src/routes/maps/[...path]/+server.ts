@@ -10,5 +10,5 @@ export const GET: RequestHandler = ({ params, locals, url }) => {
 	if (slug === 'new') redirect(307, `/wiki/new?kind=map${url.searchParams.has('parent') ? `&parent=${encodeURIComponent(url.searchParams.get('parent')!)}` : ''}`);
 	const p = pageOfOldMapSlug(slug);
 	if (!p || p.deletedAt !== null || !canView({ ...p, playersCanEdit: false, hasSecret: false }, locals.user)) error(404, 'Not found');
-	redirect(308, `/wiki/${p.slug}${sub === 'edit' ? '/edit' : ''}`);
+	redirect(307, `/wiki/${encodeURIComponent(p.slug)}${sub === 'edit' ? '/edit' : ''}`);
 };

@@ -1,12 +1,12 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getPageBySlug } from '#lib/server/pages.ts';
+import { findPage } from '#lib/server/pages.ts';
 import { usableBoard } from '#lib/server/boardPage.ts';
 import { cardInBoard, columnInBoard, placeCard } from '#lib/server/boards.ts';
 
 /** Trascinamento di una scheda della bacheca in un'altra posizione. */
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
-	const b = usableBoard(getPageBySlug(params.slug), locals.user);
+	const b = usableBoard(findPage(params.slug), locals.user);
 	const card = cardInBoard(Number(params.card), b.id);
 	const body = await request.json().catch(() => ({}));
 	const column = Number(body.columnId);

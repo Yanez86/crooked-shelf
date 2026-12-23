@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { isMaster } from '#lib/access.ts';
-import { getDeletedPage, listTrash, listTrashedFolders, purgeFolder, purgePage, restoreFolder, restorePage } from '#lib/server/pages.ts';
+import { getDeletedPage, getPageById, listTrash, listTrashedFolders, purgeFolder, purgePage, restoreFolder, restorePage } from '#lib/server/pages.ts';
 
 function allowed(id: number, u: NonNullable<App.Locals['user']>) {
 	return listTrash(u).some((p) => p.id === id) ? getDeletedPage(id) : undefined;
@@ -18,7 +18,7 @@ export const actions: Actions = {
 		const p = allowed(Number((await request.formData()).get('id')), locals.user);
 		if (!p) return fail(404, { error: 'errors.generic' });
 		restorePage(p.id);
-		redirect(303, `/wiki/${p.slug}?restored=1`);
+		redirect(303, `/wiki/${encodeURIComponent(getPageById(p.id)!.slug)}?restored=1`);
 	},
 	purge: async ({ request, locals }) => {
 		if (!locals.user) return fail(401, { error: 'errors.forbidden' });

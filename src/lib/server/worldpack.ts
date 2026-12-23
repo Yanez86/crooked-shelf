@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { getDb, schema } from './db/index.ts';
 import { getFile, readFile, saveImage } from './files.ts';
-import { createPage, getPageBySlug, pageCover, pageMeta, uniquePageSlug, updatePage, viewContent, type PageInput, type PageRow } from './pages.ts';
+import { createPage, findPage, getPageById, pageCover, pageMeta, updatePage, viewContent, type PageInput, type PageRow } from './pages.ts';
 import { cleanFields } from './pageForm.ts';
 import { categoryWithDescendants, createCategory, listCategories, categoryPath } from './taxonomy.ts';
 import { getCalendar, getSettings, customThemes } from './settings.ts';
@@ -13,6 +13,9 @@ import { importTemplate, newCampaign, setHomePage } from './templates.ts';
 import { pageIcon } from '../pageIcons.ts';
 import { cleanCover, type PageCover } from '../covers.ts';
 import { storeTheme } from './themesAdmin.ts';
+import { slugify } from '../slug.ts';
+import { mapLinks, pageRef, refId } from '../content/links.ts';
+import { refOfName, rewriteLinks } from './pageNames.ts';
 import { frontMatter, toMarkdown } from '../content/markdown.ts';
 import { EMPTY_DOC, isDoc, type DocNode, type PageField } from '../content/types.ts';
 import { canView, isMaster, type Viewer } from '../access.ts';
@@ -124,14 +127,22 @@ function imageIds(doc: DocNode, out: Set<string>) {
 	for (const c of doc.content ?? []) imageIds(c, out);
 }
 
-/** Cambia gli indirizzi delle immagini e dei collegamenti in un documento importato. */
-function remap(doc: DocNode, files: Map<string, string>, slugs: Map<string, string>): DocNode {
+/** Durante l'importazione, un collegamento a un'altra pagina del pacchetto: diventa quello giusto quando ci sono tutte. */
+const PACK_REF = 'pack:';
+
+/** Cambia gli indirizzi delle immagini e segna i collegamenti alle pagine del pacchetto in un documento importato. */
+function remap(doc: DocNode, files: Map<string, string>, slugs: Set<string>): DocNode {
 	const n: DocNode = { ...doc };
 	if (n.type === 'image') {
 		const m = /^\/files\/([\w-]+)$/.exec(String(n.attrs?.src ?? ''));
 		if (m && files.has(m[1])) n.attrs = { ...n.attrs, src: `/files/${files.get(m[1])}` };
 	}
-	if (n.type === 'wikiLink' && slugs.has(String(n.attrs?.target))) n.attrs = { ...n.attrs, target: slugs.get(String(n.attrs?.target)) };
+	if (n.type === 'wikiLink') {
+		const target = String(n.attrs?.target ?? '');
+		// Il numero di una pagina vale solo nella sua campagna.
+		if (slugs.has(target)) n.attrs = { ...n.attrs, target: PACK_REF + target };
+		else if (/^(#|pack:)/.test(target)) n.attrs = { ...n.attrs, target: slugify(String(n.attrs?.title ?? '')) };
+	}
 	if (n.content) n.content = n.content.map((c) => remap(c, files, slugs));
 	return n;
 }
@@ -199,7 +210,15 @@ export function exportWorld(o: ExportOptions, u: Viewer): Uint8Array {
 
 	const list = exportablePages(o, u);
 	const titles = new Map(list.map((p) => [p.slug, p.title]));
-	const slugOfPage = new Map(db.select({ id: pages.id, slug: pages.slug }).from(pages).where(ofCampaign(pages)).all().map((p) => [p.id, p.slug]));
+	const slugOfPage = new Map(db.select({ id: pages.id, slug: pages.slug }).from(pages).where(and(ofCampaign(pages), sql`${pages.deletedAt} IS NULL`)).all().map((p) => [p.id, p.slug]));
+	// Fuori dalla campagna i collegamenti portano a un indirizzo. Senza segreti, quello di una pagina che non è nel
+	// pacchetto (magari del Master) non esce: resta il nome scritto nel collegamento.
+	const packed = new Set(list.map((p) => p.id));
+	const slugOfRef = (ref: string | null) => {
+		const id = ref === null ? null : refId(ref);
+		if (id === null) return ref;
+		return packed.has(id) || secrets ? (slugOfPage.get(id) ?? null) : null;
+	};
 	const slugOfMap = (mapId: number | null) => {
 		const m = mapId ? getMap(mapId) : undefined;
 		return m ? (slugOfPage.get(m.pageId) ?? null) : null;
@@ -230,7 +249,7 @@ export function exportWorld(o: ExportOptions, u: Viewer): Uint8Array {
 				description: x.description,
 				icon: x.icon,
 				color: x.color,
-				page: x.pageSlug,
+				page: slugOfRef(x.pageSlug),
 				target: slugOfMap(x.targetMapId),
 				layer: x.layerId,
 				visibility: x.visibility
@@ -267,7 +286,7 @@ export function exportWorld(o: ExportOptions, u: Viewer): Uint8Array {
 
 	const packPages: PackPage[] = list.map((p) => {
 		// Senza segreti: il testo come lo vede un giocatore.
-		const content = viewContent(p.content, secrets ? u : { id: u.id, role: 'player' });
+		const content = mapLinks(viewContent(p.content, secrets ? u : { id: u.id, role: 'player' }), (target, title) => ({ target: slugOfRef(target) ?? slugify(title) }));
 		imageIds(content, fileIds);
 		for (const f of p.fields ?? []) if (f.image) fileIds.add(f.image);
 		const cover = pageCover(p);
@@ -296,7 +315,7 @@ export function exportWorld(o: ExportOptions, u: Viewer): Uint8Array {
 			...(p.kind === 'template' ? { session: !!p.session } : {}),
 			...(p.kind === 'map' ? { map: mapOf(p) } : {}),
 			...(p.kind === 'timeline' ? { timeline: timelineOf(p) } : {}),
-			...(p.kind === 'hexmap' ? { hex: exportHexMap(p.id, secrets) } : {})
+			...(p.kind === 'hexmap' ? { hex: exportHexMap(p.id, secrets, slugOfRef) } : {})
 		};
 	});
 	out['pages.json'] = json(packPages);
@@ -413,7 +432,7 @@ export function previewPack(pack: Pack, u: Viewer) {
 		hasCalendar: !!pack.entries['calendar.json'],
 		pageConflicts: packPagesOf(pack)
 			.filter((x) => {
-				const p = getPageBySlug(x.slug);
+				const p = findPage(x.slug);
 				return !!p && canView(p, u);
 			})
 			.map((x) => x.title)
@@ -456,58 +475,73 @@ export function importPack(pack: Pack, opts: { conflict: Conflict; calendar: boo
 		if (id && parent && id !== parent) db.update(schema.categories).set({ parentId: parent }).where(and(eq(schema.categories.id, id), sql`${schema.categories.parentId} IS NULL`)).run();
 	}
 
-	// Pagine: prima si decidono gli indirizzi (per aggiustare i collegamenti), poi si scrivono.
+	// Pagine: prima si decide quali scrivere, poi si scrivono, poi si legano i collegamenti tra loro.
 	// Una mappa senza la sua immagine non si importa; una pagina di un altro tipo non si sostituisce, si rinomina.
 	const packPages = packPagesOf(pack).filter((p) => kindOf(p) !== 'board' && (kindOf(p) !== 'map' || (p.map && fileMap.has(p.map.file))));
-	const slugMap = new Map<string, string>();
-	const plan: { p: PackPage; kind: PageKind; existing?: PageRow; slug: string }[] = [];
+	const ids = new Map<string, number>();
+	const plan: { p: PackPage; kind: PageKind; existing?: PageRow }[] = [];
 	for (const p of packPages) {
 		const kind = kindOf(p);
-		const existing = getPageBySlug(p.slug);
+		const existing = findPage(p.slug);
 		if (existing && opts.conflict === 'skip') {
+			ids.set(p.slug, existing.id);
 			done.skipped++;
 			continue;
 		}
 		// Una scheda giocatore non si sostituisce: la pagina del pacchetto prende un altro indirizzo.
 		const replace = existing && opts.conflict === 'replace' && existing.kind === kind && existing.sheetOf === null;
-		// Anche una pagina nel cestino tiene il suo indirizzo: in quel caso si prende il primo libero.
-		const slug = replace ? p.slug : uniquePageSlug(p.slug);
-		slugMap.set(p.slug, slug);
-		plan.push({ p, kind, existing: replace ? existing : undefined, slug });
+		plan.push({ p, kind, existing: replace ? existing : undefined });
 	}
+	const inPack = new Set(packPages.map((p) => p.slug));
 	const written: { p: PackPage; kind: PageKind; page: PageRow; replaced: boolean }[] = [];
-	for (const { p, kind, existing, slug } of plan) {
+	for (const { p, kind, existing } of plan) {
 		const fields = cleanFields(p.fields, (id) => fileMap.get(id) ?? null);
 		const cover = typeof p.image === 'string' ? fileMap.get(p.image) : undefined;
 		if (cover && !fields.some((f) => f.image)) fields.unshift({ label: '', value: '', image: cover });
 		const input: PageInput = {
 			title: p.title.slice(0, 200),
-			content: remap(isDoc(p.content) ? p.content : EMPTY_DOC, fileMap, slugMap),
+			content: remap(isDoc(p.content) ? p.content : EMPTY_DOC, fileMap, inPack),
 			visibility: vis(p.visibility),
 			playersCanEdit: false,
 			categoryId: p.category ? (catIds.get(p.category) ?? null) : null,
 			tags: (Array.isArray(p.tags) ? p.tags : []).map(String).slice(0, 30),
 			fields,
-			template: typeof p.template === 'string' ? (slugMap.get(p.template) ?? p.template).slice(0, 120) : null,
+			template: typeof p.template === 'string' ? p.template.slice(0, 120) : null,
 			session: kind === 'template' && p.session ? SESSION_TEMPLATE : null,
 			// I pacchetti di prima non hanno l'icona né la copertina: in quel caso resta quella che c'è.
 			icon: p.icon === undefined ? undefined : pageIcon(p.icon),
 			cover: p.cover === undefined ? undefined : cleanCover(p.cover, (id) => fileMap.get(id) ?? null),
 			kind,
-			slug
+			// Se il titolo dà un altro indirizzo, quello del pacchetto porta comunque alla pagina.
+			slug: p.slug
 		};
 		if (existing) updatePage(existing, input, u, true);
-		const page = existing ? getPageBySlug(existing.slug)! : createPage(input, u);
+		const page = existing ? getPageById(existing.id)! : createPage(input, u);
+		ids.set(p.slug, page.id);
 		written.push({ p, kind, page, replaced: !!existing });
 		done[kind === 'template' ? 'templates' : kind === 'map' || kind === 'hexmap' ? 'maps' : 'pages']++;
 	}
+	// Adesso le pagine ci sono tutte.
+	const refOf = (slug: string) => {
+		const id = ids.get(slug);
+		return id === undefined ? refOfName(slugify(slug)) : pageRef(id);
+	};
+	for (const { p, page } of written) {
+		rewriteLinks(page.id, (doc) => mapLinks(doc, (target) => (target.startsWith(PACK_REF) ? { target: refOf(target.slice(PACK_REF.length)) } : {})));
+		const from = page.template !== null ? ids.get(page.template) : undefined;
+		if (from !== undefined && p.kind !== 'template') db.update(pages).set({ template: getPageById(from)!.slug }).where(eq(pages.id, page.id)).run();
+	}
+	const pageOf = (slug: string) => {
+		const id = refId(refOf(slug));
+		return id === null ? undefined : getPageById(id);
+	};
 	const home = opts.home ? written.find((w) => w.kind === 'page' && w.p.slug === pack.manifest.home) : undefined;
 	if (home) setHomePage(home.page.id);
 
 	// La mappa di una pagina, dall'indirizzo che aveva nel pacchetto (o di una mappa che c'era già).
 	const mapIdOf = (slug: unknown) => {
 		if (typeof slug !== 'string') return null;
-		const page = getPageBySlug(slugMap.get(slug) ?? slug);
+		const page = pageOf(slug);
 		return page?.kind === 'map' ? (getMapOfPage(page.id)?.id ?? null) : null;
 	};
 
@@ -543,7 +577,7 @@ export function importPack(pack: Pack, opts: { conflict: Conflict; calendar: boo
 				description: String(x.description ?? '').slice(0, 1000),
 				icon: String(x.icon ?? 'pin'),
 				color: String(x.color ?? 'red'),
-				pageSlug: typeof x.page === 'string' ? (slugMap.get(x.page) ?? x.page) : null,
+				pageSlug: typeof x.page === 'string' && x.page ? refOf(x.page) : null,
 				targetMapId: mapIdOf(x.target),
 				layerId: x.layer != null ? (layerMap.get(Number(x.layer)) ?? null) : null,
 				visibility: x.visibility === 'master' ? 'master' : 'players'
@@ -555,8 +589,7 @@ export function importPack(pack: Pack, opts: { conflict: Conflict; calendar: boo
 	const addEvent = (timelineId: number, e: Partial<PackEvent>) => {
 		if (typeof e.title !== 'string' || !e.title) return;
 		const year = num(e.year);
-		const pageSlug = typeof e.page === 'string' ? (slugMap.get(e.page) ?? e.page) : null;
-		const linked = pageSlug ? getPageBySlug(pageSlug) : undefined;
+		const linked = typeof e.page === 'string' && e.page ? pageOf(e.page) : undefined;
 		saveEvent(
 			{
 				timelineId,
@@ -574,7 +607,7 @@ export function importPack(pack: Pack, opts: { conflict: Conflict; calendar: boo
 	};
 	// Mappe a esagoni: esagoni ed elementi del pacchetto (gli elementi portano alle pagine col loro nuovo indirizzo).
 	for (const { p, kind, page } of written) {
-		if (kind === 'hexmap' && p.hex && typeof p.hex === 'object') importHexMap(page.id, p.hex, (s) => slugMap.get(s) ?? s, PIN_ICONS);
+		if (kind === 'hexmap' && p.hex && typeof p.hex === 'object') importHexMap(page.id, p.hex, refOf, PIN_ICONS);
 	}
 
 	for (const { p, kind, page, replaced } of written) {
@@ -653,7 +686,7 @@ export function exportMarkdown(u: Viewer): Uint8Array {
 		.where(and(ofCampaign(pages), sql`${pages.deletedAt} IS NULL`))
 		.all()
 		.filter((p) => canView(p, u));
-	const titles = new Map(all.map((p) => [p.slug, p.title]));
+	const titles = new Map(all.map((p) => [pageRef(p.id), p.title]));
 	const secrets = isMaster(u);
 	const fileIds = new Set<string>();
 	const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || '_';

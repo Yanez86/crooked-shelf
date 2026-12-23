@@ -322,6 +322,8 @@ test('schede giocatore: la cartella PG, chi è al tavolo, le pagine dentro la sc
 	await p.keyboard.type('Ranger elfa dei boschi.');
 	await p.getByRole('button', { name: 'Salva' }).click();
 	await expect(p.getByRole('heading', { level: 1, name: 'Thalia' })).toBeVisible();
+	// L'indirizzo segue il titolo, e quello di prima porta ancora alla scheda.
+	await expect(p).toHaveURL('/wiki/thalia');
 	await expect(p.locator('.content')).toContainText('Ranger elfa dei boschi.');
 	// Il segreto del Master nella sua scheda Alice non lo vede, e salvando non lo tocca.
 	await expect(p.locator('.content')).not.toContainText('corona');
@@ -330,6 +332,17 @@ test('schede giocatore: la cartella PG, chi è al tavolo, le pagine dentro la sc
 
 	// Una pagina dentro la scheda: parte Personale, e il Master non la vede.
 	await p.goto('/wiki/alice');
+	await expect(p).toHaveURL('/wiki/thalia');
+	// Anche con un titolo che non è in caratteri latini.
+	await p.goto('/wiki/thalia/edit');
+	await p.getByLabel('Titolo', { exact: true }).fill('東京');
+	await p.getByRole('button', { name: 'Salva' }).click();
+	await expect(p.getByRole('heading', { level: 1, name: '東京' })).toBeVisible();
+	await p.goto('/wiki/thalia/edit');
+	await expect(p).toHaveURL(`/wiki/${encodeURIComponent('東京')}/edit`);
+	await p.getByLabel('Titolo', { exact: true }).fill('Thalia');
+	await p.getByRole('button', { name: 'Salva' }).click();
+	await expect(p).toHaveURL('/wiki/thalia');
 	await p.getByRole('link', { name: 'Nuova pagina qui dentro' }).click();
 	await p.locator('main').getByRole('link', { name: /^Pagina bianca/ }).click();
 	await expect(p.getByText('Dentro: Thalia')).toBeVisible();
@@ -340,7 +353,7 @@ test('schede giocatore: la cartella PG, chi è al tavolo, le pagine dentro la sc
 	await expect(p.getByRole('radio', { name: 'Personale' })).toBeChecked();
 	await p.getByRole('button', { name: 'Crea la pagina' }).click();
 	await expect(p.getByRole('heading', { level: 1, name: 'Segreti di Thalia' })).toBeVisible();
-	await expect(p.getByRole('navigation', { name: 'Percorso della pagina' }).getByRole('link', { name: 'Thalia', exact: true })).toHaveAttribute('href', '/wiki/alice');
+	await expect(p.getByRole('navigation', { name: 'Percorso della pagina' }).getByRole('link', { name: 'Thalia', exact: true })).toHaveAttribute('href', '/wiki/thalia');
 	// La scheda non va nel cestino; la pagina dentro sì.
 	await expect(p.locator('#explorer').getByRole('button', { name: 'Sposta nel cestino: Thalia' })).toHaveCount(0);
 	await expect(p.locator('#explorer').getByRole('button', { name: 'Sposta nel cestino: Segreti di Thalia' })).toHaveCount(1);

@@ -122,6 +122,8 @@ Ogni cosa della wiki è una **pagina**, con un indirizzo `/wiki/…`, una cartel
 | `@incantesimo[Fireball|Palla di fuoco]` | regola con il testo che vuoi |
 | `/` e il nome | tiro su una tabella di tiro (vedi sotto) |
 
+**Rinominare una pagina** ne cambia anche l'indirizzo. I collegamenti nel testo, i pin e gli elementi degli esagoni la seguono, e l'indirizzo di prima porta ancora a lei finché un'altra pagina non prende quel nome. Dove `[[Titolo]]` è testo semplice (colonna a lato, schede della bacheca, descrizioni) vale il nome: si apre la pagina che si chiama così adesso o, se non c'è, quella che si chiamava così.
+
 Dalla barra dell'editor si inseriscono immagini (con la descrizione per chi non vede), tabelle e riquadri «Nota», «Consiglio», «Attenzione».
 
 La pagina è fatta di **blocchi**: paragrafi, titoli, immagini, tabelle, riquadri. Passando col mouse su un blocco compaiono in alto a destra:

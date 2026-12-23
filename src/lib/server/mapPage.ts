@@ -17,12 +17,11 @@ import {
 	type MapRow,
 	type PinInput
 } from './maps.ts';
-import { findPageChoice, pageChoices, resolverFor, type PageRow } from './pages.ts';
+import { linkedLabel, linkedPage, pageChoices, pageRefFrom, resolverFor, type PageRow } from './pages.ts';
 import { renderInline } from '../content/render.ts';
 import { inlineLinks } from '../content/extract.ts';
 import { contentLabels } from './pageForm.ts';
 import { str } from './forms.ts';
-import { slugify } from '../slug.ts';
 import { hasRule } from './rules/index.ts';
 
 /** Quello che serve per mostrare la mappa di una pagina «mappa»: pin, livelli, mappe intorno. */
@@ -37,7 +36,6 @@ export function mapView(page: PageRow, u: Viewer | null, locale: string) {
 	const master = isMaster(u);
 	// Nel modulo del pin la pagina si sceglie per nome; due pagine omonime hanno anche l'indirizzo.
 	const choices = master ? pageChoices(u) : [];
-	const choiceOf = new Map(choices.map((c) => [c.slug, c.label]));
 
 	return {
 		map: { id: map.id, fileId: map.fileId, width: map.width, height: map.height, scale: map.scale, unit: map.unit },
@@ -45,7 +43,6 @@ export function mapView(page: PageRow, u: Viewer | null, locale: string) {
 		children: all.filter((m) => m.parentId === map.id).map(({ slug, title }) => ({ slug, title })),
 		layers: layersOf(map.id, u).map(({ id, name, visibility }) => ({ id, name, visibility })),
 		pins: pins.map((p) => {
-			const linked = p.pageSlug ? resolve(p.pageSlug) : undefined;
 			return {
 				id: p.id,
 				x: p.x,
@@ -57,10 +54,9 @@ export function mapView(page: PageRow, u: Viewer | null, locale: string) {
 				color: p.color,
 				layerId: p.layerId,
 				visibility: p.visibility,
-				pageSlug: p.pageSlug,
 				// La pagina collegata: visibile, da creare, oppure nascosta (niente collegamento).
-				page: p.pageSlug ? (linked?.visible ? { slug: p.pageSlug, title: linked.title } : linked ? null : { slug: p.pageSlug, title: '', missing: true }) : null,
-				pageTitle: master && p.pageSlug ? (choiceOf.get(p.pageSlug) ?? p.pageSlug) : '',
+				page: linkedPage(p.pageSlug, resolve, u),
+				pageTitle: master && p.pageSlug ? linkedLabel(p.pageSlug, choices, u) : '',
 				targetMapId: p.targetMapId,
 				target: p.target
 			};
@@ -99,7 +95,7 @@ function readPin(f: FormData, map: MapRow, u: Viewer | null): { input: PinInput 
 			icon: (PIN_ICONS as readonly string[]).includes(icon) ? icon : 'pin',
 			color: (PIN_COLORS as readonly string[]).includes(color) ? color : 'red',
 			// Una pagina che non c'è ancora resta un collegamento da creare con quel titolo.
-			pageSlug: pageTitle ? (findPageChoice(pageTitle, u)?.slug ?? slugify(pageTitle)) : null,
+			pageSlug: pageRefFrom(pageTitle, u),
 			targetMapId: targetOk ? target : null,
 			layerId: layerOk ? layer : null,
 			visibility: str(f, 'visibility') === 'master' ? 'master' : 'players'

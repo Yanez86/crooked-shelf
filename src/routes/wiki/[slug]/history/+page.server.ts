@@ -2,20 +2,21 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { diffLines } from 'diff';
 import type { Actions, PageServerLoad } from './$types';
 import { canEdit, canSeeBlock, canView } from '#lib/access.ts';
-import { getPageBySlug, getRevision, linkResolver, listRevisions, pageMeta, revisionText, updatePage } from '#lib/server/pages.ts';
+import { findPage, getRevision, linkResolver, listRevisions, pageMeta, revisionText, updatePage } from '#lib/server/pages.ts';
 import { renderDoc } from '#lib/content/render.ts';
 import { EMPTY_DOC, isDoc } from '#lib/content/types.ts';
 import { contentLabels } from '#lib/server/pageForm.ts';
 import { hasRule } from '#lib/server/rules/index.ts';
 
 function visiblePage(slug: string, u: App.Locals['user']) {
-	const page = getPageBySlug(slug);
+	const page = findPage(slug);
 	if (!page || !canView(page, u)) error(404, 'Not found');
 	return page;
 }
 
 export const load: PageServerLoad = ({ params, locals, url }) => {
 	const page = visiblePage(params.slug, locals.user);
+	if (page.slug !== params.slug) redirect(307, `/wiki/${encodeURIComponent(page.slug)}/history${url.search}`);
 	const revisions = listRevisions(page, locals.user);
 	const pick = Number(url.searchParams.get('rev'));
 	const diffId = Number(url.searchParams.get('diff'));
@@ -67,7 +68,7 @@ export const actions: Actions = {
 		const r = getRevision(page, Number((await request.formData()).get('id')), locals.user);
 		if (!r) return fail(404, { error: 'errors.generic' });
 		const meta = pageMeta(page);
-		updatePage(
+		const slug = updatePage(
 			page,
 			{
 				title: r.title,
@@ -82,6 +83,6 @@ export const actions: Actions = {
 			locals.user!,
 			false
 		);
-		redirect(303, `/wiki/${page.slug}?restored=1`);
+		redirect(303, `/wiki/${encodeURIComponent(slug)}?restored=1`);
 	}
 };

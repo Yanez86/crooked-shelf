@@ -1,6 +1,8 @@
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { getDb, getSqlite, schema } from './db/index.ts';
 import { slugify } from '../slug.ts';
+import { mapLinks, pageRef, refId } from '../content/links.ts';
+import { bindLinks, bindName, claimName, forgetPins, keepAlias, resolveName, resolveNames, slugFor, targetsOf, uniquePageSlug, writeLinks } from './pageNames.ts';
 import { extract, uploadedImages } from '../content/extract.ts';
 import { mergeBlocks, visibleBlocks } from '../content/blocks.ts';
 import { renderDoc, type LinkTarget, type RenderOptions } from '../content/render.ts';
@@ -20,7 +22,7 @@ import { clearRollTables, writeRollTables } from './rollTables.ts';
 import type { PageCover } from '../covers.ts';
 import { childrenOf, locate, type TreeNode } from '../tree.ts';
 
-const { pages, pageTags, pageLinks, users, categories, pageRevisions } = schema;
+const { pages, pageAliases, pageTags, pageLinks, users, categories, pageRevisions } = schema;
 
 export type PageRow = typeof pages.$inferSelect;
 
@@ -34,16 +36,18 @@ export function getPageBySlug(slug: string): PageRow | undefined {
 		.get();
 }
 
-function slugTaken(slug: string, excludeId?: number) {
-	// Anche le pagine eliminate tengono il loro indirizzo, per poterle ripristinare.
-	const hit = getDb().select({ id: pages.id }).from(pages).where(and(ofCampaign(pages), eq(pages.slug, slug))).get();
-	return !!hit && hit.id !== excludeId;
-}
-
-export function uniquePageSlug(base: string, excludeId?: number): string {
-	let slug = base;
-	for (let i = 2; slugTaken(slug, excludeId); i++) slug = `${base}-${i}`;
-	return slug;
+/** La pagina a questo indirizzo, anche uno che aveva prima (o «#12», come nei collegamenti dell'editor). */
+export function findPage(slug: string): PageRow | undefined {
+	const id = refId(slug);
+	if (id !== null) return getPageById(id);
+	const page = getPageBySlug(slug);
+	if (page) return page;
+	const old = getDb()
+		.select({ id: pageAliases.pageId })
+		.from(pageAliases)
+		.where(and(eq(pageAliases.campaignId, campaignId()), eq(pageAliases.slug, slug)))
+		.get();
+	return old && getPageById(old.id);
 }
 
 export interface PageInput {
@@ -53,7 +57,7 @@ export interface PageInput {
 	playersCanEdit: boolean;
 	categoryId: number | null;
 	tags: string[];
-	/** Indirizzo richiesto (da un collegamento rosso); usato solo alla creazione. */
+	/** Indirizzo richiesto (da un collegamento rosso), solo alla creazione: se il titolo ne dà un altro, porta comunque alla pagina. */
 	slug?: string;
 	fields: PageField[];
 	/** Da dove viene (vedi la colonna `template`), solo informativo. */
@@ -115,12 +119,7 @@ function noteFiles(id: number, doc: DocNode, fields: PageField[], cover: string 
 
 function writeIndex(id: number, title: string, doc: DocNode, fields: PageField[]) {
 	const ex = extract(doc, fields);
-	const db = getDb();
-	db.delete(pageLinks).where(eq(pageLinks.fromPageId, id)).run();
-	if (ex.links.length)
-		db.insert(pageLinks)
-			.values(ex.links.map((l) => ({ fromPageId: id, targetSlug: l.target, secret: l.secret })))
-			.run();
+	writeLinks(id, ex.links);
 	const s = getSqlite();
 	s.prepare('DELETE FROM pages_fts WHERE rowid = ?').run(id);
 	s.prepare('INSERT INTO pages_fts (rowid, title, body, secret_body) VALUES (?, ?, ?, ?)').run(
@@ -164,16 +163,15 @@ const sessionOf = (kind: PageKind, session: SessionInfo | null) => (kind === 'te
 
 /** `extra` scrive, nella stessa transazione, ciò che serve al tipo di pagina (mappa, cronologia). */
 export function createPage(input: PageInput, u: Viewer, extra?: (page: PageRow) => void): PageRow {
-	const doc = normalizeContent(input.content, u);
+	const doc = bindLinks(normalizeContent(input.content, u));
 	const now = Date.now();
-	const base = slugify(input.slug || input.title);
 	const kind = input.kind ?? 'page';
 	return getDb().transaction(() => {
 		const row = getDb()
 			.insert(pages)
 			.values({
 				campaignId: campaignId(),
-				slug: uniquePageSlug(base),
+				slug: uniquePageSlug(slugify(input.title)),
 				title: input.title,
 				content: doc,
 				visibility: input.visibility,
@@ -201,8 +199,15 @@ export function createPage(input: PageInput, u: Viewer, extra?: (page: PageRow) 
 		writeTags(row.id, input.tags);
 		syncSessionEvent(row, sessionOf(kind, input.session));
 		writeRevision(row.id);
+		claimName(row.slug, row.id);
+		const asked = input.slug ? slugify(input.slug) : row.slug;
+		if (asked !== row.slug && !findPage(asked)) {
+			keepAlias(asked, row.id);
+			bindName(asked, row.id);
+		}
 		extra?.(row);
-		return row;
+		// Un collegamento a sé stessa si è legato adesso.
+		return getPageById(row.id)!;
 	});
 }
 
@@ -210,20 +215,22 @@ export function createPage(input: PageInput, u: Viewer, extra?: (page: PageRow) 
 const nextKind = (page: PageRow, want: PageKind | undefined): PageKind =>
 	want && page.kind !== want && ['page', 'template'].includes(page.kind) && ['page', 'template'].includes(want) ? want : page.kind;
 
-/** Aggiorna una pagina. `manage` = può cambiare visibilità e permessi. */
-export function updatePage(page: PageRow, input: PageInput, u: Viewer, manage: boolean, extra?: () => void): void {
+/** Aggiorna una pagina. `manage` = può cambiare visibilità e permessi. Restituisce il suo indirizzo, che segue il titolo. */
+export function updatePage(page: PageRow, input: PageInput, u: Viewer, manage: boolean, extra?: () => void): string {
 	const sheet = isSheet(page);
-	const doc = normalizeContent(input.content, u, page.content);
+	const doc = bindLinks(normalizeContent(input.content, u, page.content));
 	// La scheda resta una pagina, nella sua cartella, visibile ai giocatori.
 	const kind = sheet ? page.kind : nextKind(page, input.kind);
 	const categoryId = sheet ? page.categoryId : input.categoryId;
 	const visibility = manage && (!sheet || SHEET_VISIBILITIES.includes(input.visibility)) ? input.visibility : page.visibility;
 	// Scegliere un'altra cartella la porta fuori dalla pagina che la conteneva.
 	const moved = categoryId !== page.categoryId;
-	getDb().transaction(() => {
+	return getDb().transaction(() => {
+		const slug = slugFor(page, input.title);
 		getDb()
 			.update(pages)
 			.set({
+				slug,
 				title: input.title,
 				content: doc,
 				hasSecret: extract(doc).hasSecret,
@@ -247,17 +254,24 @@ export function updatePage(page: PageRow, input: PageInput, u: Viewer, manage: b
 		writeTags(page.id, input.tags);
 		syncSessionEvent({ id: page.id, title: input.title, visibility, authorId: page.authorId }, sessionOf(kind, input.session));
 		writeRevision(page.id);
+		if (slug !== page.slug) {
+			claimName(slug, page.id);
+			keepAlias(page.slug, page.id);
+		}
 		extra?.();
+		return slug;
 	});
 }
 
 /** La home non si elimina: per cambiarla si sceglie un'altra pagina. Neanche la scheda di chi è al tavolo. */
 export function deletePage(id: number, at = Date.now()) {
 	if (isHomePage(id)) return;
-	const page = getDb().select({ sheetOf: pages.sheetOf }).from(pages).where(eq(pages.id, id)).get();
-	if (page && lockedSheet(page)) return;
+	const page = getDb().select({ sheetOf: pages.sheetOf, slug: pages.slug }).from(pages).where(and(eq(pages.id, id), sql`${pages.deletedAt} IS NULL`)).get();
+	if (!page || lockedSheet(page)) return;
 	getDb().transaction(() => {
-		getDb().update(pages).set({ deletedAt: at }).where(eq(pages.id, id)).run();
+		getDb().update(pages).set({ deletedAt: at, slug: pageRef(id) }).where(eq(pages.id, id)).run();
+		// Il nome è libero; se nessuno lo prende, l'indirizzo torna con la pagina.
+		keepAlias(page.slug, id);
 		getDb().delete(pageLinks).where(eq(pageLinks.fromPageId, id)).run();
 		clearRollTables(id);
 		getSqlite().prepare('DELETE FROM pages_fts WHERE rowid = ?').run(id);
@@ -289,12 +303,19 @@ function firstParagraph(content: unknown): string | undefined {
 	}
 }
 
-/** Come linkResolver, partendo da un elenco di indirizzi. */
+/** Come linkResolver, partendo da un elenco di bersagli («#12» o nomi, vedi content/links.ts). */
 export function resolverFor(slugs: string[], u: Viewer | null): (slug: string) => LinkTarget | undefined {
 	const map = new Map<string, LinkTarget>();
-	if (slugs.length) {
+	const names = resolveNames(slugs);
+	const targets = new Map<number, string[]>();
+	for (const s of new Set(slugs)) {
+		const id = refId(s) ?? names.get(s);
+		if (id !== undefined) targets.set(id, [...(targets.get(id) ?? []), s]);
+	}
+	if (targets.size) {
 		const rows = getDb()
 			.select({
+				id: pages.id,
 				slug: pages.slug,
 				title: pages.title,
 				visibility: pages.visibility,
@@ -303,11 +324,12 @@ export function resolverFor(slugs: string[], u: Viewer | null): (slug: string) =
 				content: pages.content
 			})
 			.from(pages)
-			.where(and(ofCampaign(pages), inArray(pages.slug, slugs), sql`${pages.deletedAt} IS NULL`))
+			.where(and(ofCampaign(pages), inArray(pages.id, [...targets.keys()]), sql`${pages.deletedAt} IS NULL`))
 			.all();
 		for (const r of rows) {
 			const visible = canView({ ...r, playersCanEdit: false, hasSecret: false }, u);
-			map.set(r.slug, { title: r.title, visible, ...(visible ? { excerpt: firstParagraph(r.content), image: r.imageId ?? undefined } : {}) });
+			const target: LinkTarget = { slug: r.slug, title: r.title, visible, ...(visible ? { excerpt: firstParagraph(r.content), image: r.imageId ?? undefined } : {}) };
+			for (const s of targets.get(r.id)!) map.set(s, target);
 		}
 	}
 	return (slug) => map.get(slug);
@@ -330,14 +352,57 @@ export function renderPage(page: PageRow, u: Viewer | null, labels: RenderOption
 	};
 }
 
-/** Pagine visibili che collegano a questa (i collegamenti nei segreti solo per il Master). */
-export function backlinks(slug: string, u: Viewer | null) {
+/** La pagina collegata a un pin o a un elemento di un esagono: visibile, da creare, oppure nascosta (null, niente collegamento). */
+export function linkedPage(ref: string | null, resolve: (ref: string) => LinkTarget | undefined, u: Viewer | null): { slug: string; title: string; missing?: boolean } | null {
+	if (!ref) return null;
+	const p = resolve(ref);
+	if (p) return p.visible ? { slug: p.slug, title: p.title } : null;
+	const id = refId(ref);
+	if (id === null) return { slug: ref, title: '', missing: true };
+	const gone = trashedFor(id, u);
+	return gone ? { slug: slugify(gone.title), title: '', missing: true } : null;
+}
+
+/** Una pagina nel cestino, solo per il Master che la vedrebbe. */
+function trashedFor(id: number, u: Viewer | null) {
+	const p = isMaster(u) ? getDeletedPage(id) : undefined;
+	return p && canView(p, u) ? p : undefined;
+}
+
+/** Quello che il Master trova scritto nel campo «Pagina collegata» (vedi pageRefFrom). */
+export function linkedLabel(ref: string, choices: ReturnType<typeof pageChoices>, u: Viewer | null): string {
+	const id = refId(ref);
+	return (id !== null && (choices.find((c) => c.id === id)?.label ?? trashedFor(id, u)?.title)) || ref;
+}
+
+/** Il bersaglio scritto nel campo «Pagina collegata»: una pagina che non c'è ancora resta un collegamento da creare con quel titolo. */
+export function pageRefFrom(text: string, u: Viewer | null): string | null {
+	if (!text) return null;
+	// Una pagina che chi scrive non vede: nel campo c'è solo il suo numero, e resta com'è.
+	if (refId(text) !== null) return text;
+	const id = findPageChoice(text, u)?.id ?? resolveName(slugify(text));
+	return id === undefined ? slugify(text) : pageRef(id);
+}
+
+/** Il testo per l'editor: i collegamenti senza un testo loro mostrano il titolo di adesso delle pagine che chi scrive vede. */
+export function freshTitles(doc: DocNode, u: Viewer | null): DocNode {
+	const resolve = linkResolver(doc, u);
+	return mapLinks(doc, (target) => {
+		const p = resolve(target);
+		return p?.visible ? { title: p.title } : {};
+	});
+}
+
+/** Pagine visibili che collegano a questa, o a una regola (i collegamenti nei segreti solo per il Master). */
+export function backlinks(target: string, u: Viewer | null) {
+	const id = refId(target) ?? resolveName(target);
+	const targets = id === undefined ? [target] : targetsOf(id);
 	const secretOk = isMaster(u) ? sql`1=1` : sql`${pageLinks.secret} = 0`;
 	return getDb()
 		.selectDistinct({ slug: pages.slug, title: pages.title })
 		.from(pageLinks)
 		.innerJoin(pages, eq(pages.id, pageLinks.fromPageId))
-		.where(and(eq(pageLinks.targetSlug, slug), visibleTo(u), secretOk))
+		.where(and(inArray(pageLinks.targetSlug, targets), visibleTo(u), secretOk))
 		.orderBy(pages.title)
 		.all();
 }
@@ -440,7 +505,10 @@ export function findPageChoice(text: string, u: Viewer | null) {
 	const key = text.toLowerCase();
 	const slug = slugify(text);
 	// Col solo titolo, tra due pagine omonime vince la prima (quella che ha l'indirizzo senza numero).
-	return choices.find((c) => c.label.toLowerCase() === key) ?? choices.find((c) => c.slug === slug);
+	const hit = choices.find((c) => c.label.toLowerCase() === key) ?? choices.find((c) => c.slug === slug);
+	if (hit) return hit;
+	const id = resolveName(slug);
+	return choices.find((c) => c.id === id);
 }
 
 export function pageMeta(page: PageRow) {
@@ -492,12 +560,25 @@ export function getDeletedPage(id: number) {
 }
 
 export function restorePage(id: number) {
-	const p = getDeletedPage(id);
-	if (!p) return;
+	restorePages([id]);
+}
+
+function restorePages(ids: number[]) {
 	getDb().transaction(() => {
-		getDb().update(pages).set({ deletedAt: null }).where(eq(pages.id, id)).run();
-		writeIndex(id, p.title, isDoc(p.content) ? p.content : EMPTY_DOC, p.fields ?? []);
-		syncSessionEvent(p, sessionOf(p.kind, p.session ?? null));
+		const back = ids.map(getDeletedPage).filter((p) => !!p);
+		// Prima tornano tutte, poi si rifanno i collegamenti: possono portare da una all'altra.
+		for (const p of back) {
+			// Se intanto un'altra pagina ha preso il suo nome, riceve un numero.
+			const slug = uniquePageSlug(slugify(p.title), p.id);
+			getDb().update(pages).set({ deletedAt: null, slug }).where(eq(pages.id, p.id)).run();
+		}
+		for (const p of back) {
+			const doc = bindLinks(isDoc(p.content) ? p.content : EMPTY_DOC);
+			getDb().update(pages).set({ content: doc }).where(eq(pages.id, p.id)).run();
+			writeIndex(p.id, p.title, doc, p.fields ?? []);
+			syncSessionEvent(p, sessionOf(p.kind, p.session ?? null));
+		}
+		for (const p of back) claimName(getPageById(p.id)!.slug, p.id);
 	});
 }
 
@@ -508,6 +589,8 @@ export function purgePage(id: number) {
 		if (map) clearFileUses('map', map.id);
 		clearFileUses('page', id);
 		getSqlite().prepare('DELETE FROM pages_fts WHERE rowid = ?').run(id);
+		const page = getDeletedPage(id);
+		if (page) forgetPins(id, page.title);
 		getDb().delete(pages).where(and(eq(pages.id, id), sql`${pages.deletedAt} IS NOT NULL`)).run();
 	});
 }
@@ -592,7 +675,7 @@ export function restoreFolder(id: number) {
 	const c = trashedFolder(id);
 	if (!c) return;
 	getDb().transaction(() => {
-		for (const p of pagesTrashedAt(c.deletedAt!)) restorePage(p.id);
+		restorePages(pagesTrashedAt(c.deletedAt!).map((p) => p.id));
 		getDb().update(categories).set({ deletedAt: null }).where(and(ofCampaign(categories), eq(categories.deletedAt, c.deletedAt!))).run();
 	});
 }

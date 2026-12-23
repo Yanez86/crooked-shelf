@@ -88,7 +88,7 @@ describe('isolamento tra campagne', () => {
 		});
 		expect(inCampaign(a, () => getMap(map.id))).toBeDefined();
 		expect(inCampaign(b, () => getMap(map.id))).toBeUndefined();
-		expect(inCampaign(b, () => mapsForPage('porto', strongest))).toEqual([]);
+		expect(inCampaign(b, () => mapsForPage(getPageBySlug('porto')!.id, strongest))).toEqual([]);
 	});
 
 	it('resoconti e calendario non attraversano le campagne', () => {

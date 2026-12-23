@@ -264,11 +264,13 @@ describe('scrittura', () => {
 		expect(call(alice, 'wiki_tree').text).not.toContain('piano-malvagio');
 	});
 
-	it("si rinominano pagine e cartelle, l'indirizzo della pagina resta", () => {
+	it("si rinominano pagine e cartelle, l'indirizzo della pagina segue il titolo", () => {
 		const inn = getPageBySlug('locanda')!;
 		const versions = listRevisions(inn, dm).length;
-		expect(write(dm, 'rename', { key: `page-${inn.id}`, name: 'Locanda del Grifone' }).isError).toBe(false);
-		expect(getPageBySlug('locanda')).toMatchObject({ title: 'Locanda del Grifone', visibility: 'players', hasSecret: true });
+		expect(JSON.parse(write(dm, 'rename', { key: `page-${inn.id}`, name: 'Locanda del Grifone' }).text)).toMatchObject({ slug: 'locanda-del-grifone' });
+		// Quello di prima vale ancora.
+		expect(call(dm, 'read_page', { slug: 'locanda' }).text).toContain('Birra calda');
+		expect(getPageBySlug('locanda-del-grifone')).toMatchObject({ title: 'Locanda del Grifone', visibility: 'players', hasSecret: true });
 		expect(listRevisions(inn, dm)).toHaveLength(versions + 1);
 		const { key } = JSON.parse(write(dm, 'create_folder', { name: 'Luoghi' }).text);
 		write(dm, 'rename', { key, name: 'Posti' });

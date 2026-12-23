@@ -28,12 +28,11 @@ import {
 	type HexMapRow
 } from './hexmaps.ts';
 import { PIN_ICONS } from './maps.ts';
-import { findPageChoice, pageChoices, resolverFor, type PageRow } from './pages.ts';
+import { linkedLabel, linkedPage, pageChoices, pageRefFrom, resolverFor, type PageRow } from './pages.ts';
 import { renderInline } from '../content/render.ts';
 import { inlineLinks } from '../content/extract.ts';
 import { contentLabels } from './pageForm.ts';
 import { str } from './forms.ts';
-import { slugify } from '../slug.ts';
 import { hasRule } from './rules/index.ts';
 import { hexKey, isHexOrientation, isHexState, neighbors, type Axial } from '../hex.ts';
 import { BUILTIN_TILESET, TERRAIN_ID } from '../hexTiles.ts';
@@ -86,7 +85,6 @@ export function hexView(page: PageRow, u: Viewer | null, locale: string) {
 	const terrains: Record<string, ReturnType<typeof terrainLook>> = {};
 	for (const id of [...set.terrains.map((t) => t.id), ...cells.map((c) => c.terrain)]) terrains[id] ??= terrainLook(id, set, builtin);
 	const choices = master ? pageChoices(u) : [];
-	const choiceOf = new Map(choices.map((c) => [c.slug, c.label]));
 
 	return {
 		map: { id: map.id, orientation: map.orientation, scale: map.scale, unit: map.unit, updatedAt: map.updatedAt },
@@ -98,7 +96,6 @@ export function hexView(page: PageRow, u: Viewer | null, locale: string) {
 		terrains,
 		cells: cells.map((c) => ({ q: c.q, r: c.r, terrain: c.terrain, state: c.state, revealedAt: c.revealedAt, note: master ? c.note : '' })),
 		features: features.map((f) => {
-			const linked = f.pageSlug ? resolve(f.pageSlug) : undefined;
 			return {
 				id: f.id,
 				q: f.q,
@@ -109,8 +106,8 @@ export function hexView(page: PageRow, u: Viewer | null, locale: string) {
 				html: renderInline(f.description, { resolve, labels, hasRule }),
 				visibility: f.visibility,
 				// La pagina collegata: visibile, da creare, oppure nascosta (niente collegamento).
-				page: f.pageSlug ? (linked?.visible ? { slug: f.pageSlug, title: linked.title } : linked ? null : { slug: f.pageSlug, title: '', missing: true }) : null,
-				pageTitle: master && f.pageSlug ? (choiceOf.get(f.pageSlug) ?? f.pageSlug) : ''
+				page: linkedPage(f.pageSlug, resolve, u),
+				pageTitle: master && f.pageSlug ? linkedLabel(f.pageSlug, choices, u) : ''
 			};
 		}),
 		party: visibleParty(map, u),
@@ -143,7 +140,7 @@ function readFeature(f: FormData, map: HexMapRow, u: Viewer | null): { input: He
 			icon: (PIN_ICONS as readonly string[]).includes(icon) ? icon : 'pin',
 			description: str(f, 'description', 1000),
 			// Una pagina che non c'è ancora resta un collegamento da creare con quel titolo.
-			pageSlug: pageTitle ? (findPageChoice(pageTitle, u)?.slug ?? slugify(pageTitle)) : null,
+			pageSlug: pageRefFrom(pageTitle, u),
 			visibility: str(f, 'visibility') === 'master' ? 'master' : 'players'
 		}
 	};

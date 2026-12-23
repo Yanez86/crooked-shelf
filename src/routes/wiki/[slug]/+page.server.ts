@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { canEdit, canView, isMaster } from '#lib/access.ts';
-import { backlinks, getPageBySlug, pageCover, pageMeta } from '#lib/server/pages.ts';
+import { backlinks, findPage, pageCover, pageMeta } from '#lib/server/pages.ts';
 import { pageView } from '#lib/server/pageView.ts';
 import { pageTree } from '#lib/server/taxonomy.ts';
 import { pageTrail } from '#lib/tree.ts';
@@ -19,7 +19,7 @@ import { sheetInfo } from '#lib/server/sheets.ts';
 
 /** 404 anche per le pagine nascoste: non riveliamo che esistono. */
 function visiblePage(slug: string, u: App.Locals['user']) {
-	const page = getPageBySlug(slug);
+	const page = findPage(slug);
 	if (!page || !canView(page, u)) error(404, 'Not found');
 	return page;
 }
@@ -27,6 +27,8 @@ function visiblePage(slug: string, u: App.Locals['user']) {
 export const load: PageServerLoad = ({ params, locals, url }) => {
 	const page = visiblePage(params.slug, locals.user);
 	if (isHomePage(page.id)) redirect(303, '/');
+	// Un indirizzo di prima porta a quello di adesso (non per sempre: un'altra pagina può prendere quel nome).
+	if (page.slug !== params.slug) redirect(307, `/wiki/${encodeURIComponent(page.slug)}${url.search}`);
 	const meta = pageMeta(page);
 	const cal = getCalendar();
 	const when = (e: { year: number | null; month: number | null; day: number | null; approx: string }) =>
@@ -53,7 +55,7 @@ export const load: PageServerLoad = ({ params, locals, url }) => {
 		canCopy: page.kind === 'template' && canCreateKind('page', locals.user),
 		// Una scheda giocatore: di chi è, e il pulsante per metterci dentro una pagina nuova.
 		sheet: sheetInfo(page, locals.user),
-		maps: [...mapsForPage(page.slug, locals.user), ...hexMapsForPage(page.slug, locals.user)],
+		maps: [...mapsForPage(page.id, locals.user), ...hexMapsForPage(page.id, locals.user)],
 		events: eventsForPage(page.id, locals.user).map((e) => ({ id: e.id, title: e.title, when: when(e), realDate: e.realDate, timeline: e.timeline })),
 		trail: pageTrail(pageTree(locals.user), page.id),
 		tags: meta.tags,

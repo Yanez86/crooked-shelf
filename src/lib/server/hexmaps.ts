@@ -1,4 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { pageRef } from '../content/links.ts';
+import { refOfName } from './pageNames.ts';
 import { getDb, schema } from './db/index.ts';
 import { canView, isMaster, type Viewer } from '../access.ts';
 import { ofCampaign, pageInCampaign } from './campaigns.ts';
@@ -295,7 +297,8 @@ export interface HexFeatureInput {
 	visibility: 'players' | 'master';
 }
 
-export function saveFeature(mapId: number, input: HexFeatureInput, id?: number): number {
+export function saveFeature(mapId: number, feature: HexFeatureInput, id?: number): number {
+	const input = { ...feature, pageSlug: feature.pageSlug && refOfName(feature.pageSlug) };
 	const db = getDb();
 	const out = id
 		? (db.update(hexFeatures).set(input).where(and(eq(hexFeatures.id, id), eq(hexFeatures.mapId, mapId))).run(), id)
@@ -332,7 +335,7 @@ const canSeePage = (p: Pick<PageRow, 'visibility' | 'authorId' | 'deletedAt'>, u
 	p.deletedAt === null && canView({ visibility: p.visibility, authorId: p.authorId, playersCanEdit: false, hasSecret: false }, u);
 
 /** Le mappe a esagoni (visibili) dove un elemento che chi guarda vede porta a questa pagina: compaiono nella pagina. */
-export function hexMapsForPage(slug: string, u: Viewer | null) {
+export function hexMapsForPage(pageId: number, u: Viewer | null) {
 	const rows = getDb()
 		.select({
 			mapId: hexMaps.id,
@@ -345,12 +348,12 @@ export function hexMapsForPage(slug: string, u: Viewer | null) {
 		.from(hexFeatures)
 		.innerJoin(hexMaps, eq(hexMaps.id, hexFeatures.mapId))
 		.innerJoin(pages, eq(pages.id, hexMaps.pageId))
-		.where(and(ofCampaign(pages), eq(hexFeatures.pageSlug, slug)))
+		.where(and(ofCampaign(pages), eq(hexFeatures.pageSlug, pageRef(pageId))))
 		.all();
 	const out = new Map<string, string>();
 	for (const r of rows) {
 		if (out.has(r.slug) || !canSeePage(r, u)) continue;
-		if (visibleFeatures(r.mapId, u).some((f) => f.pageSlug === slug)) out.set(r.slug, r.title);
+		if (visibleFeatures(r.mapId, u).some((f) => f.pageSlug === pageRef(pageId))) out.set(r.slug, r.title);
 	}
 	return [...out].map(([slug, title]) => ({ slug, title }));
 }
@@ -372,7 +375,7 @@ export interface HexExport {
  * La mappa per il pacchetto mondo. Con i segreti, tutta; senza, come la vede un giocatore: gli esagoni scoperti, gli
  * elementi per i giocatori in quelli esplorati, niente note.
  */
-export function exportHexMap(pageId: number, secrets: boolean): HexExport | undefined {
+export function exportHexMap(pageId: number, secrets: boolean, slugOf: (ref: string | null) => string | null): HexExport | undefined {
 	const map = getHexMapOfPage(pageId);
 	if (!map) return undefined;
 	const as: Viewer = secrets ? { id: 0, role: 'master' } : { id: 0, role: 'player' };
@@ -384,12 +387,12 @@ export function exportHexMap(pageId: number, secrets: boolean): HexExport | unde
 		origin: map.originCol !== null && map.originRow !== null ? { col: map.originCol, row: map.originRow } : null,
 		party: visibleParty(map, as),
 		cells: visibleCells(map.id, as).map((c) => ({ q: c.q, r: c.r, terrain: c.terrain, state: c.state, ...(secrets && c.note ? { note: c.note } : {}) })),
-		features: visibleFeatures(map.id, as).map((f) => ({ q: f.q, r: f.r, icon: f.icon, name: f.name, description: f.description, page: f.pageSlug, visibility: f.visibility }))
+		features: visibleFeatures(map.id, as).map((f) => ({ q: f.q, r: f.r, icon: f.icon, name: f.name, description: f.description, page: slugOf(f.pageSlug), visibility: f.visibility }))
 	};
 }
 
 /** Mette nella mappa gli esagoni e gli elementi di un pacchetto, al posto di quelli che c'erano. Quello scritto male si salta. */
-export function importHexMap(pageId: number, data: Partial<HexExport>, pageSlug: (slug: string) => string, icons: readonly string[]) {
+export function importHexMap(pageId: number, data: Partial<HexExport>, refOf: (slug: string) => string, icons: readonly string[]) {
 	const input: HexMapInput = {
 		orientation: data.orientation === 'pointy' ? 'pointy' : 'flat',
 		scale: typeof data.scale === 'number' && data.scale > 0 ? data.scale : null,
@@ -420,7 +423,7 @@ export function importHexMap(pageId: number, data: Partial<HexExport>, pageSlug:
 				name,
 				icon: icons.includes(String(f.icon)) ? String(f.icon) : 'pin',
 				description: String(f.description ?? '').slice(0, 1000),
-				pageSlug: typeof f.page === 'string' && f.page ? pageSlug(f.page) : null,
+				pageSlug: typeof f.page === 'string' && f.page ? refOf(f.page) : null,
 				visibility: f.visibility === 'master' ? 'master' : 'players'
 			});
 		}

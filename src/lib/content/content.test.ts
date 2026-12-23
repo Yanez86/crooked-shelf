@@ -36,7 +36,7 @@ const labels: RenderOptions['labels'] = {
 };
 
 const resolve = (s: string) =>
-	({ bartolo: { title: 'Bartolo Pancia', visible: true }, zhentarim: { title: 'Zhentarim', visible: false } })[s];
+	({ bartolo: { slug: 'bartolo', title: 'Bartolo Pancia', visible: true }, zhentarim: { slug: 'zhentarim', title: 'Zhentarim', visible: false } })[s];
 
 describe('slugify', () => {
 	it('toglie accenti e simboli', () => {

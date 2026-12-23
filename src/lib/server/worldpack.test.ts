@@ -8,7 +8,7 @@ import { useMemoryDb, schema } from './db/index.ts';
 import { resetSettingsCache, getCalendar, customThemes } from './settings.ts';
 import { storeTheme } from './themesAdmin.ts';
 import { FIRST_CAMPAIGN, getCampaign, inCampaign, saveCampaign } from './campaigns.ts';
-import { createPage, getPageBySlug, listPages, pageCover, updatePage } from './pages.ts';
+import { createPage, findPage, getPageBySlug, listPages, pageCover, updatePage } from './pages.ts';
 import { createCategory } from './taxonomy.ts';
 import { createMap, listMaps, pinsOf, saveLayer, layersOf, savePin } from './maps.ts';
 import { getFile, saveImage } from './files.ts';
@@ -106,7 +106,7 @@ describe('pacchetto mondo', () => {
 
 		// "Bartolo" importato diventa bartolo-2 e il collegamento della Locanda lo segue.
 		const loc = getPageBySlug('locanda')!;
-		expect(JSON.stringify(loc.content)).toContain('"target":"bartolo-2"');
+		expect(JSON.stringify(loc.content)).toContain(`"target":"#${getPageBySlug('bartolo-2')!.id}"`);
 		// L'immagine della colonna a lato arriva con un indirizzo nuovo, con la sua didascalia.
 		expect(loc.imageId).toMatch(/^[\w-]+$/);
 		expect(db.select().from(schema.files).all().map((f) => f.id)).toContain(loc.imageId);
@@ -224,7 +224,7 @@ describe('pacchetto mondo', () => {
 			];
 			for (const l of links) {
 				const rule = /^@(\w+)\/(.+)$/.exec(l);
-				expect(rule ? hasRule(rule[1] as RuleKind, rule[2]) : !!getPageBySlug(l), `${title}: ${l}`).toBe(true);
+				expect(rule ? hasRule(rule[1] as RuleKind, rule[2]) : !!findPage(l), `${title}: ${l}`).toBe(true);
 			}
 			if (page.visibility !== 'master') expect(JSON.stringify([visibleBlocks(content, (v) => v === 'public' || v === 'players'), page.fields])).not.toMatch(spoiler);
 		}

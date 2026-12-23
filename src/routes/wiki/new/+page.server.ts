@@ -91,11 +91,11 @@ export const actions: Actions = {
 			if (!saved.ok) return fail(400, { error: saved.error, values: r.values, extra });
 			const { input } = readMapForm(f, saved.file.width);
 			const page = createPage(r.input, u, (p) => createMap(p, input, saved.file, u.id));
-			redirect(303, `/wiki/${page.slug}`);
+			redirect(303, `/wiki/${encodeURIComponent(page.slug)}`);
 		}
 		if (kind === 'hexmap') {
 			const page = createPage(r.input, u, (p) => createHexMap(p.id, hex.input));
-			redirect(303, `/wiki/${page.slug}`);
+			redirect(303, `/wiki/${encodeURIComponent(page.slug)}`);
 		}
 		const after =
 			kind === 'timeline'
@@ -104,6 +104,6 @@ export const actions: Actions = {
 					? (p: PageRow) => createBoard(p.id, p.title, readColumns(columns), u.id)
 					: undefined;
 		const page = createPage(r.input, u, after);
-		redirect(303, `/wiki/${page.slug}`);
+		redirect(303, `/wiki/${encodeURIComponent(page.slug)}`);
 	}
 };

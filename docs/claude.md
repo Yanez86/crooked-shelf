@@ -59,7 +59,7 @@ Il testo delle pagine, la colonna a lato, i tag e l'ordine della barra a sinistr
 | `set_tags` | sostituisce i tag di una pagina |
 | `create_folder` | crea una cartella (solo il Master) |
 | `move` | sposta pagine, cartelle e divisori nell'albero, come trascinandoli (solo il Master) |
-| `rename` | rinomina una pagina (l'indirizzo resta) o una cartella (solo il Master) |
+| `rename` | rinomina una pagina (l'indirizzo segue il titolo, i collegamenti restano giusti) o una cartella (solo il Master) |
 
 **Non può** eliminare pagine o cartelle, cambiare visibilità o permessi, toccare template, mappe, cronologie e bacheche, caricare file, né arrivare a impostazioni, utenti, plugin, temi o backup: per queste cose non esiste nessuno strumento. Spostare una pagina in un'altra cartella non cambia chi la vede.
 

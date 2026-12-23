@@ -3,7 +3,7 @@ import { fromMarkdown } from '../content/markdown.ts';
 import type { DocNode, PageField } from '../content/types.ts';
 import type { Visibility } from '../roles.ts';
 import { slugify } from '../slug.ts';
-import { backlinks, createPage, getPageById, getPageBySlug, listPages, pageMeta, TITLE_MAX, updatePage, viewContent, type PageRow } from './pages.ts';
+import { backlinks, createPage, findPage, getPageById, getPageBySlug, listPages, pageMeta, TITLE_MAX, updatePage, viewContent, type PageRow } from './pages.ts';
 import { cleanFields, CONTENT_MAX } from './pageForm.ts';
 import { pageView } from './pageView.ts';
 import { searchPages } from './search.ts';
@@ -108,7 +108,7 @@ const WRITE_TOOLS = [
 	},
 	{
 		name: 'rename',
-		description: "Rinomina una pagina o una cartella dell'albero. Di una pagina cambia solo il titolo: l'indirizzo (slug) e i collegamenti restano. Le cartelle le rinomina solo il Master.",
+		description: "Rinomina una pagina o una cartella dell'albero. L'indirizzo (slug) di una pagina segue il titolo; quello di prima porta ancora a lei e i collegamenti restano giusti. Le cartelle le rinomina solo il Master.",
 		inputSchema: { type: 'object', properties: { key: KEY, name: { type: 'string' } }, required: ['key', 'name'] },
 		annotations: { readOnlyHint: false, destructiveHint: false }
 	}
@@ -120,7 +120,7 @@ class ToolError extends Error {}
 const NOT_FOUND = 'Pagina non trovata.';
 
 function readable(slug: unknown, u: Viewer): PageRow {
-	const page = getPageBySlug(String(slug ?? ''));
+	const page = findPage(String(slug ?? ''));
 	if (!page || !canView(page, u)) throw new ToolError(NOT_FOUND);
 	return page;
 }
@@ -153,8 +153,8 @@ function save(page: PageRow, u: Viewer, change: { title?: string; content?: DocN
 	const title = change.title ?? page.title;
 	const fields = change.fields ?? page.fields ?? [];
 	const tags = change.tags ?? pageMeta(page).tags.map((t) => t.name);
-	updatePage(page, { title, content, visibility, playersCanEdit, categoryId, session, fields, tags }, u, false);
-	return { slug: page.slug, title, visibility };
+	const slug = updatePage(page, { title, content, visibility, playersCanEdit, categoryId, session, fields, tags }, u, false);
+	return { slug, title, visibility };
 }
 
 /** Claude non carica file: scrive solo righe di testo, e le immagini che ci sono restano. */

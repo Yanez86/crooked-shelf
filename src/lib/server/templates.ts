@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, schema } from './db/index.ts';
-import { createPage, getPageById, getPageBySlug, viewContent, type PageRow } from './pages.ts';
+import { createPage, getPageById, findPage, viewContent, type PageRow } from './pages.ts';
 import { campaignId, currentCampaign, deleteCampaign, inCampaign, insertCampaign, ofCampaign, saveCampaign, type CampaignRow } from './campaigns.ts';
 import { createCategory, getCategoryBySlug, syncBranch } from './taxonomy.ts';
 import { setTimelineMode } from './timeline.ts';
@@ -27,7 +27,7 @@ export function listTemplates(u: Viewer | null) {
 }
 
 export function getTemplatePage(slug: string, u: Viewer | null): PageRow | undefined {
-	const p = getPageBySlug(slug);
+	const p = findPage(slug);
 	return p && p.kind === 'template' && canView(p, u) ? p : undefined;
 }
 

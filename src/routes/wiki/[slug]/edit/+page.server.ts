@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { allowedVisibilities, canEdit, canManage, isMaster, SHEET_VISIBILITIES } from '#lib/access.ts';
-import { deletePage, getPageBySlug, isSheet, lockedSheet, pageCover, pageMeta, updatePage, viewContent } from '#lib/server/pages.ts';
+import { deletePage, findPage, freshTitles, isSheet, lockedSheet, pageCover, pageMeta, updatePage, viewContent } from '#lib/server/pages.ts';
 import { readPageForm } from '#lib/server/pageForm.ts';
 import { mapFormValues, readMapForm } from '#lib/server/mapForm.ts';
 import { getMapOfPage, listMaps, updateMap } from '#lib/server/maps.ts';
@@ -16,7 +16,7 @@ import { getFile } from '#lib/server/files.ts';
 import { canCreateKind, TIMELINE_MODES, type TimelineMode } from '#lib/pageKinds.ts';
 
 function editable(slug: string, u: App.Locals['user']) {
-	const page = getPageBySlug(slug);
+	const page = findPage(slug);
 	if (!page || !canEdit(page, u)) error(404, 'Not found');
 	return page;
 }
@@ -24,6 +24,7 @@ function editable(slug: string, u: App.Locals['user']) {
 export const load: PageServerLoad = ({ params, locals, url }) => {
 	if (!locals.user) redirect(303, `/login?next=${encodeURIComponent(url.pathname)}`);
 	const page = editable(params.slug, locals.user);
+	if (page.slug !== params.slug) redirect(307, `/wiki/${encodeURIComponent(page.slug)}/edit${url.search}`);
 	const map = page.kind === 'map' ? getMapOfPage(page.id) : undefined;
 	const hex = page.kind === 'hexmap' && isMaster(locals.user) ? getHexMapOfPage(page.id) : undefined;
 	return {
@@ -31,7 +32,7 @@ export const load: PageServerLoad = ({ params, locals, url }) => {
 			slug: page.slug,
 			title: page.title,
 			// Senza i blocchi che chi modifica non vede: al salvataggio il server li rimette al loro posto.
-			content: viewContent(page.content, locals.user),
+			content: freshTitles(viewContent(page.content, locals.user), locals.user),
 			visibility: page.visibility,
 			playersCanEdit: page.playersCanEdit,
 			categoryId: page.categoryId,
@@ -118,8 +119,8 @@ export const actions: Actions = {
 			after = () => setHomePage(page.id);
 		}
 
-		updatePage(page, r.input, u, canManage(page, u), after);
-		redirect(303, `/wiki/${page.slug}`);
+		const slug = updatePage(page, r.input, u, canManage(page, u), after);
+		redirect(303, `/wiki/${encodeURIComponent(slug)}`);
 	},
 	delete: async ({ params, request, locals }) => {
 		if (!locals.user) return fail(401, { error: 'errors.forbidden', values: null, extra: null });

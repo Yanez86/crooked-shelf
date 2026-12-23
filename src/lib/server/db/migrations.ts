@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3';
 import { boardPagesMigration, pageKindsMigration } from './pageKinds.ts';
 import { campaignsMigration } from './campaigns.ts';
 import { blocksMigration } from './blocks.ts';
+import { pageNamesMigration } from './pageNames.ts';
 
 // Migrazioni in ordine: SQL, oppure una funzione per quelle che devono anche tradurre o convertire dati.
 // `rebuild` è per quelle che rifanno una tabella a cui altre sono legate (girano a chiavi esterne spente).
@@ -452,7 +453,9 @@ export const MIGRATIONS: (string | ((db: Database.Database) => void) | { rebuild
 	// Mappe a esagoni: un tipo di pagina nuovo, con i suoi esagoni e quello che c'è dentro.
 	hexMapsMigration,
 	// Le schede eliminate restano finché non sono più tra le ultime 5 della bacheca: si possono ripristinare (boards.ts).
-	`ALTER TABLE board_cards ADD COLUMN deleted_at INTEGER;`
+	`ALTER TABLE board_cards ADD COLUMN deleted_at INTEGER;`,
+	// I collegamenti puntano alla pagina, e l'indirizzo segue il titolo.
+	pageNamesMigration
 ];
 
 /**

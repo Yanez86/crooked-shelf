@@ -18,5 +18,5 @@ export const GET: RequestHandler = ({ params, locals }) => {
 				.get()
 		: undefined;
 	if (!p || p.deletedAt !== null || !canView({ ...p, playersCanEdit: false, hasSecret: false }, locals.user)) error(404, 'Not found');
-	redirect(308, `/wiki/${p.slug}`);
+	redirect(307, `/wiki/${encodeURIComponent(p.slug)}`);
 };

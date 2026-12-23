@@ -98,7 +98,7 @@ describe('resoconti di sessione', () => {
 		expect(evs.map((e) => e.title)).toEqual(['Sessione 1: la locanda', 'Alice trova una mappa']);
 		expect(evs[0]).toMatchObject({ realDate: '2026-10-02', year: null });
 
-		updatePage(getPageBySlug('sessione-1')!, { ...base, visibility: 'master', title: 'S', session: { number: 1, realDate: '2026-10-02', world: null } }, master, true);
+		updatePage(getPageBySlug('sessione-1-la-locanda')!, { ...base, visibility: 'master', title: 'S', session: { number: 1, realDate: '2026-10-02', world: null } }, master, true);
 		expect(listEvents(campaign, alice).map((e) => e.title)).toEqual(['Alice trova una mappa']);
 		expect(listEvents(campaign, master)).toHaveLength(2);
 
@@ -145,7 +145,8 @@ describe('mappe', () => {
 		expect(pins.map((p) => p.label)).toEqual(['Tana', 'Waterdeep']);
 		expect(pins.find((p) => p.label === 'Tana')!.target).toBeNull();
 		expect(pinsOf(world.id, master).find((p) => p.label === 'Tana')!.target).toEqual({ slug: 'tana-del-drago', title: 'Tana del drago' });
-		expect(mapsForPage('waterdeep', alice)).toEqual([{ slug: 'faerun', title: 'Faerûn' }]);
+		createPage({ ...base, title: 'Waterdeep' }, master);
+		expect(mapsForPage(getPageBySlug('waterdeep')!.id, alice)).toEqual([{ slug: 'faerun', title: 'Faerûn' }]);
 		expect(validParentMap(world.id, lair.id)).toBe(false);
 		expect(validParentMap(lair.id, world.id)).toBe(true);
 		expect(getPageBySlug('tana-del-drago')!.kind).toBe('map');
@@ -312,7 +313,7 @@ describe('versioni e cestino', () => {
 	it('ogni salvataggio crea una versione, visibile solo a chi poteva vederla', () => {
 		const pg = createPage({ ...base, visibility: 'master', title: 'Piano', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'segretissimo' }] }] } }, master);
 		updatePage(getPageBySlug('piano')!, { ...base, title: 'Piano pubblico' }, master, true);
-		const page = getPageBySlug('piano')!;
+		const page = getPageBySlug('piano-pubblico')!;
 		expect(listRevisions(page, master)).toHaveLength(2);
 		// La prima versione era "solo Master": il giocatore non la vede.
 		const forAlice = listRevisions(page, alice);

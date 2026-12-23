@@ -182,6 +182,7 @@ export const pages = sqliteTable(
 		campaignId: integer('campaign_id')
 			.notNull()
 			.references(() => campaigns.id),
+		/** Segue il titolo; di una pagina nel cestino è «#<id>», così il nome è libero (vedi pageNames.ts). */
 		slug: text('slug').notNull(),
 		title: text('title').notNull(),
 		content: text('content', { mode: 'json' }).notNull(),
@@ -218,6 +219,19 @@ export const pages = sqliteTable(
 	(t) => [uniqueIndex('pages_slug').on(t.campaignId, t.slug), index('pages_category').on(t.categoryId), index('pages_updated').on(t.updatedAt), index('pages_kind').on(t.kind)]
 );
 
+/** Gli indirizzi che le pagine avevano prima: portano ancora a loro finché un'altra pagina non prende quel nome (vedi pageNames.ts). */
+export const pageAliases = sqliteTable(
+	'page_aliases',
+	{
+		campaignId: integer('campaign_id').notNull(),
+		slug: text('slug').notNull(),
+		pageId: integer('page_id')
+			.notNull()
+			.references(() => pages.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.campaignId, t.slug] }), index('page_aliases_page').on(t.pageId)]
+);
+
 export const pageTags = sqliteTable(
 	'page_tags',
 	{
@@ -237,6 +251,7 @@ export const pageLinks = sqliteTable(
 		fromPageId: integer('from_page_id')
 			.notNull()
 			.references(() => pages.id, { onDelete: 'cascade' }),
+		/** «#<id>» della pagina, il nome di una che non c'è ancora, o una regola (vedi content/links.ts). */
 		targetSlug: text('target_slug').notNull(),
 		secret: integer('secret', { mode: 'boolean' }).notNull().default(false)
 	},
@@ -332,6 +347,7 @@ export const mapPins = sqliteTable('map_pins', {
 	description: text('description').notNull().default(''),
 	icon: text('icon').notNull().default('pin'),
 	color: text('color').notNull().default('red'),
+	/** La pagina collegata: «#<id>», o il nome di una da creare (vedi content/links.ts). */
 	pageSlug: text('page_slug'),
 	targetMapId: integer('target_map_id'),
 	visibility: text('visibility', { enum: ['players', 'master'] }).notNull()
@@ -399,6 +415,7 @@ export const hexFeatures = sqliteTable(
 		icon: text('icon').notNull().default('pin'),
 		name: text('name').notNull(),
 		description: text('description').notNull().default(''),
+		/** Come in mapPins. */
 		pageSlug: text('page_slug'),
 		visibility: text('visibility', { enum: ['players', 'master'] }).notNull(),
 		sort: integer('sort').notNull().default(0)

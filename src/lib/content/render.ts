@@ -4,9 +4,13 @@ import { blockId, blockVisibility } from './blocks.ts';
 import { isRollTable, tableName } from './rollTables.ts';
 import type { Visibility } from '../roles.ts';
 import { parseRuleKind, ruleKey, ruleLinks, type RuleKind } from '../rules/index.ts';
+import { slugify } from '../slug.ts';
+import { refId } from './links.ts';
 import { iconPath } from '../icons.ts';
 
 export interface LinkTarget {
+	/** L'indirizzo di adesso. */
+	slug: string;
 	title: string;
 	/** false = la pagina esiste ma chi legge non può vederla. */
 	visible: boolean;
@@ -18,7 +22,8 @@ export interface LinkTarget {
 export interface RenderOptions {
 	/** Chi legge vede i blocchi con questa visibilità? (quelli nascosti non entrano nell'HTML) */
 	sees: (v: Visibility) => boolean;
-	resolve: (slug: string) => LinkTarget | undefined;
+	/** La pagina di un bersaglio (vedi links.ts). */
+	resolve: (target: string) => LinkTarget | undefined;
 	/** Testi dell'interfaccia (già tradotti). `preview` e `rollOn` contengono {name}. */
 	labels: { secret: string; note: string; tip: string; warning: string; missing: string; preview?: string; external?: string; roll?: string; rollOn?: string };
 	/** C'è un'anteprima del testo della regola (SRD)? */
@@ -257,10 +262,10 @@ function wikiLinkHtml(target: string, fallback: string, label: string | null, op
 					(page.excerpt ? ` data-excerpt="${esc(page.excerpt)}"` : '') +
 					(page.image ? ` data-image="${esc(page.image)}"` : '')
 				: '';
-		return `<a class="wikilink" href="/wiki/${encodeURIComponent(target)}"${tip}>${esc(label ?? page.title)}</a>`;
+		return `<a class="wikilink" href="/wiki/${encodeURIComponent(page.slug)}"${tip}>${esc(label ?? page.title)}</a>`;
 	}
 	if (page) return `<span class="wikilink-hidden">${esc(label ?? fallback)}</span>`;
-	const q = new URLSearchParams({ title: fallback, slug: target });
+	const q = new URLSearchParams({ title: fallback, slug: refId(target) === null ? target : slugify(fallback) });
 	return `<a class="wikilink missing" href="/wiki/new?${esc(q.toString())}" title="${esc(opt.labels.missing)}">${esc(label ?? fallback)}<span class="visually-hidden"> (${esc(opt.labels.missing)})</span></a>`;
 }
 
